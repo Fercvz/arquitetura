@@ -1,0 +1,174 @@
+<Window x:Class="Bohrer.Revit.Features.General.Settings.SettingsWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Configurações do Bohrer"
+        Width="1060" Height="680" MinWidth="640" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip"
+        FontFamily="Segoe UI" FontSize="12.5"
+        Background="White"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Bohrer.Revit;component/Shared/UI/BohrerStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <!-- Cabeçalho das categorias: texto na vertical, para caber muitas colunas. -->
+      <DataTemplate x:Key="Matrix.Header">
+        <TextBlock Text="{Binding Header}" ToolTip="{Binding Description}" Margin="0,2">
+          <TextBlock.LayoutTransform>
+            <RotateTransform Angle="-90" />
+          </TextBlock.LayoutTransform>
+        </TextBlock>
+      </DataTemplate>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <TabControl Grid.Row="0" Padding="12">
+      <TabItem Header="Parâmetro" DataContext="{Binding ParameterMatrix}">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+
+          <TextBlock Grid.Row="0" Margin="0,0,0,10" Style="{StaticResource Bohrer.Subtle}" TextWrapping="Wrap"
+                     Text="Marque em quais categorias cada parâmetro é conferido pelo botão Parâmetro. Em cinza: os elementos da categoria não têm o parâmetro." />
+
+          <DockPanel Grid.Row="1" Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Content="Desmarcar" Click="OnSelectNone" Style="{StaticResource Bohrer.Button}" MinWidth="0"
+                    ToolTip="Desmarca todas as categorias dos parâmetros que aparecem na lista (respeita a busca)." />
+            <Button DockPanel.Dock="Right" Content="Marcar" Click="OnSelectAll" Style="{StaticResource Bohrer.Button}" MinWidth="0"
+                    ToolTip="Marca as categorias que têm o parâmetro, nos parâmetros que aparecem na lista (respeita a busca)." />
+            <Grid>
+              <TextBox x:Name="SearchBox" Padding="6,4" VerticalContentAlignment="Center"
+                       Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+              <TextBlock Text="Buscar parâmetro..." Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                         Foreground="{StaticResource Bohrer.SubtleTextBrush}">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding HasSearch}" Value="False">
+                        <Setter Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+            </Grid>
+          </DockPanel>
+
+          <DataGrid x:Name="MatrixGrid"
+                    Grid.Row="2"
+                    ItemsSource="{Binding VisibleRows}"
+                    AutoGenerateColumns="False"
+                    CanUserAddRows="False"
+                    CanUserDeleteRows="False"
+                    CanUserReorderColumns="False"
+                    CanUserResizeRows="False"
+                    CanUserSortColumns="False"
+                    SelectionMode="Single"
+                    SelectionUnit="FullRow"
+                    HeadersVisibility="Column"
+                    GridLinesVisibility="All"
+                    HorizontalGridLinesBrush="#E6E8EB"
+                    VerticalGridLinesBrush="#E6E8EB"
+                    BorderBrush="{StaticResource Bohrer.BorderBrush}"
+                    Background="White"
+                    RowHeight="28"
+                    RowHeaderWidth="0"
+                    FrozenColumnCount="1"
+                    EnableRowVirtualization="True">
+            <DataGrid.ColumnHeaderStyle>
+              <Style TargetType="DataGridColumnHeader">
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Bottom" />
+                <Setter Property="Padding" Value="4,6" />
+                <Setter Property="Cursor" Value="Hand" />
+                <EventSetter Event="Click" Handler="OnHeaderClick" />
+              </Style>
+            </DataGrid.ColumnHeaderStyle>
+
+            <DataGrid.RowStyle>
+              <Style TargetType="DataGridRow">
+                <Style.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource Bohrer.SelectionBrush}" />
+                  </Trigger>
+                </Style.Triggers>
+              </Style>
+            </DataGrid.RowStyle>
+
+            <DataGrid.CellStyle>
+              <Style TargetType="DataGridCell">
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Style.Triggers>
+                  <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="Foreground" Value="{StaticResource Bohrer.TextBrush}" />
+                  </Trigger>
+                </Style.Triggers>
+              </Style>
+            </DataGrid.CellStyle>
+
+            <DataGrid.Columns>
+              <DataGridTemplateColumn Header="Parâmetro" Width="230" CanUserResize="True">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <CheckBox Margin="6,0" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                              IsChecked="{Binding AllChecked, UpdateSourceTrigger=PropertyChanged}"
+                              ToolTip="Marca as categorias que têm o parâmetro, ou desmarca todas.">
+                      <TextBlock Margin="4,0,0,0" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    </CheckBox>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <TextBlock Grid.Row="2" Margin="12" TextWrapping="Wrap"
+                     VerticalAlignment="Center" HorizontalAlignment="Center"
+                     Text="O modelo não tem parâmetros de projeto ou compartilhados nessas categorias.">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock" BasedOn="{StaticResource Bohrer.Subtle}">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding HasRows}" Value="False">
+                    <Setter Property="Visibility" Value="Visible" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+
+          <TextBlock Grid.Row="3" Margin="0,10,0,0" Style="{StaticResource Bohrer.Subtle}" Text="{Binding Summary}" />
+        </Grid>
+      </TabItem>
+    </TabControl>
+
+    <DockPanel Grid.Row="1" Margin="0,16,0,0" LastChildFill="False">
+      <Border DockPanel.Dock="Left" Style="{StaticResource Bohrer.WarningBox}" Padding="8,4"
+              Visibility="{Binding IsReadOnly, Converter={StaticResource Bohrer.BoolToVisibility}}">
+        <TextBlock Text="Arquivo somente leitura: as mudanças não podem ser gravadas." />
+      </Border>
+      <Button DockPanel.Dock="Right" Content="Cancelar" IsCancel="True" Style="{StaticResource Bohrer.Button}" />
+      <Button DockPanel.Dock="Right" Content="Salvar" IsDefault="True" IsEnabled="{Binding CanSave}" Click="OnSave"
+              Style="{StaticResource Bohrer.PrimaryButton}" />
+    </DockPanel>
+  </Grid>
+</Window>

@@ -1,0 +1,314 @@
+<Window x:Class="Bohrer.Revit.Features.Detailing.FinishLayers.FinishLayersWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Bohrer.Revit.Features.Detailing.FinishLayers"
+        Title="Camadas de Acabamento"
+        Width="1220" Height="700" MinWidth="980" MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip"
+        FontFamily="Segoe UI" FontSize="12.5"
+        Background="White"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Bohrer.Revit;component/Shared/UI/BohrerStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <Style x:Key="Cell.Text" TargetType="TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="4,0" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      </Style>
+
+      <Style x:Key="Cell.Combo" TargetType="ComboBox">
+        <Setter Property="Margin" Value="2,3" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="DisplayMemberPath" Value="Display" />
+        <Setter Property="IsEnabled" Value="{Binding CanSelect}" />
+      </Style>
+
+      <Style x:Key="Cell.Height" TargetType="TextBox">
+        <Setter Property="Margin" Value="2,4" />
+        <Setter Property="Padding" Value="4,1" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Right" />
+        <Setter Property="IsEnabled" Value="{Binding CanSelect}" />
+        <Setter Property="ToolTip" Value="Em cm, a partir do topo do piso. Vazio = acompanha a parede." />
+      </Style>
+      <!-- Cabeçalho com filtro: clicar no título ordena; clicar no funil abre a lista de valores. -->
+      <DataTemplate DataType="{x:Type local:ColumnFilter}">
+        <DockPanel LastChildFill="True">
+          <Button DockPanel.Dock="Right" Margin="4,0,0,0" Click="OnFilterClick" Cursor="Hand" Focusable="False"
+                  ToolTip="Filtrar os valores da coluna">
+            <Button.Template>
+              <ControlTemplate TargetType="Button">
+                <Border x:Name="Box" Background="Transparent" Padding="4,3" CornerRadius="2">
+                  <ContentPresenter />
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Box" Property="Background" Value="#E3E7EC" />
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Button.Template>
+            <Path Width="10" Height="10" Stretch="Uniform" Data="M0,0 L10,0 L6,5 L6,10 L4,9 L4,5 Z">
+              <Path.Style>
+                <Style TargetType="Path">
+                  <Setter Property="Fill" Value="{StaticResource Bohrer.SubtleTextBrush}" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                      <Setter Property="Fill" Value="{StaticResource Bohrer.AccentBrush}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Path.Style>
+            </Path>
+          </Button>
+          <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="Clique para ordenar" />
+        </DockPanel>
+      </DataTemplate>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+      <TextBlock Style="{StaticResource Bohrer.Title}" Text="Reboco, pintura e rodapé por ambiente" />
+      <TextBlock Style="{StaticResource Bohrer.Subtle}" TextWrapping="Wrap" Text="{Binding Explanation}" />
+    </StackPanel>
+
+    <Border Grid.Row="1"
+            Style="{StaticResource Bohrer.WarningBox}"
+            Margin="0,0,0,10"
+            Visibility="{Binding HasManual, Converter={StaticResource Bohrer.BoolToVisibility}}">
+      <TextBlock TextWrapping="Wrap" Text="{Binding ManualWarning}" />
+    </Border>
+
+    <DockPanel Grid.Row="2" Margin="0,0,0,8">
+      <TextBlock DockPanel.Dock="Left" Text="Nível:" VerticalAlignment="Center" Margin="0,0,6,0" />
+      <ComboBox DockPanel.Dock="Left" Width="190" VerticalContentAlignment="Center"
+                ItemsSource="{Binding Levels}" SelectedItem="{Binding LevelFilter}" />
+
+      <Button DockPanel.Dock="Right" Content="Desmarcar" Click="OnSelectNone" Style="{StaticResource Bohrer.Button}" MinWidth="0" />
+      <Button DockPanel.Dock="Right" Content="Marcar" Click="OnSelectAll" Style="{StaticResource Bohrer.Button}" MinWidth="0"
+              ToolTip="Marca os ambientes que aparecem na tabela (respeita o nível e a busca)." />
+      <Button DockPanel.Dock="Right" Content="Copiar para as marcadas" Click="OnCopy" Style="{StaticResource Bohrer.Button}"
+              IsEnabled="{Binding CanCopy}"
+              ToolTip="{Binding CopyHint}" ToolTipService.ShowOnDisabled="True" />
+
+      <Grid Margin="16,0,0,0" Width="260" HorizontalAlignment="Left">
+        <TextBox x:Name="SearchBox" Padding="6,4" VerticalContentAlignment="Center"
+                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Text="Buscar ambiente (nome ou número)..." Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                   Foreground="{StaticResource Bohrer.SubtleTextBrush}">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding HasSearch}" Value="False">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </Grid>
+    </DockPanel>
+
+    <DataGrid x:Name="RoomsGrid"
+              Grid.Row="3"
+              ItemsSource="{Binding VisibleRows}"
+              SelectedItem="{Binding CurrentRow}"
+              AutoGenerateColumns="False"
+              CanUserAddRows="False"
+              CanUserDeleteRows="False"
+              CanUserReorderColumns="False"
+              CanUserResizeRows="False"
+              SelectionMode="Single"
+              SelectionUnit="FullRow"
+              HeadersVisibility="Column"
+              GridLinesVisibility="Horizontal"
+              HorizontalGridLinesBrush="#E6E8EB"
+              BorderBrush="{StaticResource Bohrer.BorderBrush}"
+              Background="White"
+              RowHeight="32"
+              RowHeaderWidth="0"
+              EnableRowVirtualization="True">
+      <DataGrid.ColumnHeaderStyle>
+        <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+          <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+      </DataGrid.ColumnHeaderStyle>
+      <DataGrid.Columns>
+        <DataGridTemplateColumn Header="" Width="36" CanUserSort="False">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                        PreviewMouseLeftButtonDown="OnMarkMouseDown"
+                        IsEnabled="{Binding CanSelect}"
+                        IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Nível" Width="0.9*" SortMemberPath="LevelElevation">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBlock Style="{StaticResource Cell.Text}" Text="{Binding LevelName}" ToolTip="{Binding LevelName}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Nº" Width="64" SortMemberPath="Number">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBlock Style="{StaticResource Cell.Text}" Text="{Binding Number}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Ambiente" Width="1.1*" SortMemberPath="Name">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBlock Style="{StaticResource Cell.Text}" Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Reboco" Width="1.5*" SortMemberPath="Plaster.Name">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <ComboBox Style="{StaticResource Cell.Combo}"
+                        ItemsSource="{Binding DataContext.WallTypes, RelativeSource={RelativeSource AncestorType=Window}}"
+                        SelectedItem="{Binding Plaster, UpdateSourceTrigger=PropertyChanged}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Alt. reboco (cm)" Width="110" SortMemberPath="PlasterHeightCm">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBox Style="{StaticResource Cell.Height}" Text="{Binding PlasterHeightText, UpdateSourceTrigger=PropertyChanged}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Pintura" Width="1.5*" SortMemberPath="Paint.Name">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <ComboBox Style="{StaticResource Cell.Combo}"
+                        ItemsSource="{Binding DataContext.WallTypes, RelativeSource={RelativeSource AncestorType=Window}}"
+                        SelectedItem="{Binding Paint, UpdateSourceTrigger=PropertyChanged}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Até o forro" Width="92" SortMemberPath="PaintToCeiling">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                        IsEnabled="{Binding CanSelect}"
+                        IsChecked="{Binding PaintToCeiling, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="A pintura para na face de baixo do forro, quando o ambiente tem forro." />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Alt. pintura (cm)" Width="110" SortMemberPath="PaintHeightCm">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBox Style="{StaticResource Cell.Height}" Text="{Binding PaintHeightText, UpdateSourceTrigger=PropertyChanged}"
+                       ToolTip="Em cm, a partir do topo do piso. Vale quando não há forro ou quando &quot;Até o forro&quot; está desmarcado. Vazio = acompanha a parede." />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Rodapé" Width="1.3*" SortMemberPath="Baseboard.Name">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <ComboBox Style="{StaticResource Cell.Combo}"
+                        ItemsSource="{Binding DataContext.BaseboardTypes, RelativeSource={RelativeSource AncestorType=Window}}"
+                        SelectedItem="{Binding Baseboard, UpdateSourceTrigger=PropertyChanged}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Situação" Width="1.3*" SortMemberPath="Status">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource Cell.Text}">
+                    <Setter Property="Foreground" Value="{StaticResource Bohrer.SubtleTextBrush}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsManual}" Value="True">
+                        <Setter Property="Foreground" Value="{StaticResource Bohrer.ErrorBrush}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <!-- Lista de valores do filtro da coluna (como no Excel). -->
+    <Popup x:Name="FilterPopup" StaysOpen="False" Placement="Bottom" AllowsTransparency="True">
+      <Border Background="White" BorderBrush="{StaticResource Bohrer.BorderBrush}" BorderThickness="1" Padding="10" Width="270" Margin="0,0,8,8">
+        <Border.Effect>
+          <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.25" />
+        </Border.Effect>
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,0,6" />
+          <CheckBox IsChecked="{Binding AllChecked, Mode=TwoWay}" Margin="2,0,0,4">
+            <TextBlock Text="(Selecionar tudo)" />
+          </CheckBox>
+          <Border BorderBrush="{StaticResource Bohrer.BorderBrush}" BorderThickness="0,1" Padding="0,4">
+            <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding Values}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" Margin="2">
+                      <TextBlock Text="{Binding Text}" />
+                    </CheckBox>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Border>
+          <DockPanel Margin="0,8,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Margin="0" MinWidth="0" Content="Limpar filtro" Click="OnFilterClear" Style="{StaticResource Bohrer.Button}" />
+            <Button DockPanel.Dock="Right" Margin="0" MinWidth="0" Content="OK" Click="OnFilterClose" Style="{StaticResource Bohrer.PrimaryButton}" />
+          </DockPanel>
+        </StackPanel>
+      </Border>
+    </Popup>
+
+    <TextBlock Grid.Row="4" Margin="0,10,0,0" Style="{StaticResource Bohrer.Subtle}" TextWrapping="Wrap" Text="{Binding SelectionSummary}" />
+
+    <DockPanel Grid.Row="5" Margin="0,16,0,0" LastChildFill="False">
+      <Button DockPanel.Dock="Left" Margin="0" Content="Remover camadas" IsEnabled="{Binding CanRemove}" Click="OnRemove"
+              Style="{StaticResource Bohrer.Button}"
+              ToolTip="Apaga as camadas que o Bohrer criou nos ambientes marcados. Acabamentos feitos à mão não são tocados." />
+      <Button DockPanel.Dock="Right" Content="Fechar" IsCancel="True" Style="{StaticResource Bohrer.Button}" />
+      <Button DockPanel.Dock="Right" Content="Criar camadas" IsDefault="True" IsEnabled="{Binding CanCreate}" Click="OnCreate"
+              Style="{StaticResource Bohrer.PrimaryButton}" />
+    </DockPanel>
+  </Grid>
+</Window>

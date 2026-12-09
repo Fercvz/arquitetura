@@ -1,0 +1,145 @@
+<Window x:Class="Bohrer.Revit.Features.Visualization.IsolateStorey.BatchIsolateWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Isolar Pavimentos em Lote"
+        Width="820" Height="620" MinWidth="680" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip"
+        FontFamily="Segoe UI" FontSize="12.5"
+        Background="White"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Bohrer.Revit;component/Shared/UI/BohrerStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+      <TextBlock Style="{StaticResource Bohrer.Title}" Text="Vistas 3D e seus pavimentos" />
+      <TextBlock Style="{StaticResource Bohrer.Subtle}"
+                 Text="Escolha o pavimento de cada vista, marque as vistas e clique em Isolar. A coluna &quot;Isolada hoje&quot; mostra o pavimento aplicado em cada vista." />
+    </StackPanel>
+
+    <Border Grid.Row="1"
+            Style="{StaticResource Bohrer.WarningBox}"
+            Margin="0,0,0,10"
+            Visibility="{Binding UsingAllLevels, Converter={StaticResource Bohrer.BoolToVisibility}}">
+      <TextBlock TextWrapping="Wrap"
+                 Text="Nenhum nível está marcado como &quot;Pavimento da edificação&quot;. Todos os níveis estão sendo usados como pavimentos." />
+    </Border>
+
+    <DockPanel Grid.Row="2" Margin="0,0,0,8" LastChildFill="False">
+      <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center"
+                Content="Mostrar só vistas 3D-IFC-"
+                IsChecked="{Binding OnlyIfcViews}" />
+      <Button DockPanel.Dock="Right" Content="Desmarcar todas" Click="OnSelectNone" Style="{StaticResource Bohrer.Button}" />
+      <Button DockPanel.Dock="Right" Content="Marcar todas" Click="OnSelectAll" Style="{StaticResource Bohrer.Button}" />
+      <Button DockPanel.Dock="Right" Content="Sugerir por nome" Click="OnSuggest" Style="{StaticResource Bohrer.Button}"
+              ToolTip="Preenche o pavimento das vistas sem pavimento, pelo nome da vista (ex.: 3D-IFC-TÉRREO)." />
+    </DockPanel>
+
+    <DataGrid Grid.Row="3"
+              ItemsSource="{Binding VisibleRows}"
+              AutoGenerateColumns="False"
+              CanUserAddRows="False"
+              CanUserDeleteRows="False"
+              CanUserReorderColumns="False"
+              CanUserResizeRows="False"
+              SelectionMode="Single"
+              SelectionUnit="FullRow"
+              HeadersVisibility="Column"
+              GridLinesVisibility="Horizontal"
+              HorizontalGridLinesBrush="#E6E8EB"
+              BorderBrush="{StaticResource Bohrer.BorderBrush}"
+              Background="White"
+              RowHeight="32"
+              RowHeaderWidth="0">
+      <DataGrid.Columns>
+        <DataGridTemplateColumn Header="" Width="40" CanUserSort="False">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                        IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Vista 3D" Width="2*" SortMemberPath="ViewName">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding ViewName}" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"
+                         ToolTip="{Binding ViewName}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Pavimento" Width="1.6*" SortMemberPath="Storey.Name">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <ComboBox Margin="2,3" VerticalContentAlignment="Center"
+                        ItemsSource="{Binding DataContext.Storeys, RelativeSource={RelativeSource AncestorType=Window}}"
+                        SelectedItem="{Binding Storey, UpdateSourceTrigger=PropertyChanged}"
+                        DisplayMemberPath="Name" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+
+        <DataGridTemplateColumn Header="Isolada hoje" Width="1.6*" SortMemberPath="CurrentStatus">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding CurrentStatus}" VerticalAlignment="Center" Margin="4,0"
+                         Foreground="{StaticResource Bohrer.SubtleTextBrush}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <Grid Grid.Row="4" Margin="0,12,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <TextBlock Style="{StaticResource Bohrer.Subtle}" VerticalAlignment="Center" Text="{Binding SelectionSummary}" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal">
+        <TextBlock Text="Tolerância no topo:" VerticalAlignment="Center" />
+        <TextBox Width="56" Margin="8,0,6,0" Padding="4,2" VerticalContentAlignment="Center"
+                 Text="{Binding ToleranceText, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Text="cm" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,4,0,0" HorizontalAlignment="Right"
+                 Foreground="{StaticResource Bohrer.ErrorBrush}"
+                 Text="{Binding ToleranceError}"
+                 Visibility="{Binding HasToleranceError, Converter={StaticResource Bohrer.BoolToVisibility}}" />
+    </Grid>
+
+    <DockPanel Grid.Row="5" Margin="0,18,0,0" LastChildFill="False">
+      <Button DockPanel.Dock="Left" Margin="0" Content="Restaurar marcadas" IsEnabled="{Binding CanRestore}" Click="OnRestore"
+              Style="{StaticResource Bohrer.Button}"
+              ToolTip="Mostra de novo o que o Bohrer ocultou nas vistas marcadas." />
+      <Button DockPanel.Dock="Right" Content="Fechar" IsCancel="True" Style="{StaticResource Bohrer.Button}" />
+      <Button DockPanel.Dock="Right" Content="Isolar marcadas" IsDefault="True" IsEnabled="{Binding CanIsolate}" Click="OnIsolate"
+              Style="{StaticResource Bohrer.PrimaryButton}" />
+    </DockPanel>
+  </Grid>
+</Window>

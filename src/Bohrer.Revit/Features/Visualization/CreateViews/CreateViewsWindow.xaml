@@ -1,0 +1,161 @@
+<Window x:Class="Bohrer.Revit.Features.Visualization.CreateViews.CreateViewsWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Criar vistas 3D"
+        Width="860" Height="600" MinWidth="700" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip"
+        FontFamily="Segoe UI" FontSize="12.5"
+        Background="White"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Bohrer.Revit;component/Shared/UI/BohrerStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <Style x:Key="Section" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource Bohrer.TextBrush}" />
+        <Setter Property="Margin" Value="0,0,0,6" />
+      </Style>
+
+      <Style x:Key="ErrorText" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Bohrer.ErrorBrush}" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Visibility" Value="{Binding HasError, Converter={StaticResource Bohrer.BoolToVisibility}}" />
+      </Style>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+      <TextBlock Style="{StaticResource Bohrer.Title}" Text="Criar vistas 3D" />
+      <TextBlock Style="{StaticResource Bohrer.Subtle}"
+                 Text="Cada vista mostra só os pavimentos marcados, com a regra do Isolar Pavimento (sem section box)." />
+    </StackPanel>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="270" />
+        <ColumnDefinition Width="16" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Vistas a criar -->
+      <DockPanel Grid.Column="0">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" Text="Vistas a criar" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+          <Button Content="+ Nova vista" Click="OnAdd" Style="{StaticResource Bohrer.Button}" Margin="0,0,8,0"
+                  ToolTip="Adiciona outra vista, já com o nome começando em 3D-IFC-." />
+          <Button Content="− Remover" Click="OnRemove" IsEnabled="{Binding CanRemove}" Style="{StaticResource Bohrer.Button}" Margin="0" />
+        </StackPanel>
+        <ListBox ItemsSource="{Binding Drafts}" SelectedItem="{Binding SelectedDraft}" Style="{StaticResource Bohrer.List}">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel>
+                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Summary}" Style="{StaticResource Bohrer.Subtle}" FontSize="11.5" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+
+      <!-- Vista selecionada -->
+      <Border Grid.Column="2" BorderBrush="{StaticResource Bohrer.BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="16,14"
+              DataContext="{Binding SelectedDraft}">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+
+          <TextBlock Grid.Row="0" Style="{StaticResource Section}" Text="Nome da vista" />
+          <TextBox x:Name="NameBox" Grid.Row="1" Padding="6,4" VerticalContentAlignment="Center"
+                   Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+          <TextBlock Grid.Row="2" Margin="0,4,0,0" Text="{Binding Error}" Style="{StaticResource ErrorText}" />
+
+          <Grid Grid.Row="3" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="18" />
+              <ColumnDefinition Width="230" />
+            </Grid.ColumnDefinitions>
+
+            <DockPanel Grid.Column="0">
+              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" Text="Pavimentos" />
+              <Border BorderBrush="{StaticResource Bohrer.BorderBrush}" BorderThickness="1" CornerRadius="3">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <ItemsControl ItemsSource="{Binding Storeys}" Margin="4">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <CheckBox IsChecked="{Binding IsChecked}" Margin="4,4" VerticalContentAlignment="Center">
+                          <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding ElevationText}" Margin="12,0,0,0"
+                                       Style="{StaticResource Bohrer.Subtle}" FontSize="11.5" />
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                          </DockPanel>
+                        </CheckBox>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Border>
+            </DockPanel>
+
+            <StackPanel Grid.Column="2">
+              <StackPanel Visibility="{Binding HasOptionSets, Converter={StaticResource Bohrer.BoolToVisibility}}" Margin="0,0,0,16">
+                <TextBlock Style="{StaticResource Section}" Text="Design Options" />
+                <ItemsControl ItemsSource="{Binding OptionSets}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="0,0,0,8">
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource Bohrer.Subtle}" Margin="0,0,0,3" />
+                        <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" DisplayMemberPath="Label" Height="26" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Style="{StaticResource Bohrer.Hint}"
+                           Text="A vista mostra o Main Model e a opção escolhida de cada conjunto." />
+              </StackPanel>
+
+              <TextBlock Style="{StaticResource Section}" Text="Modelo de vista" />
+              <ComboBox Height="26" DisplayMemberPath="Name"
+                        ItemsSource="{Binding DataContext.Templates, RelativeSource={RelativeSource AncestorType=Window}}"
+                        SelectedItem="{Binding Template}" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <DockPanel Grid.Row="2" Margin="0,16,0,0" LastChildFill="False">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal"
+                  Visibility="{Binding HasFolderParameter, Converter={StaticResource Bohrer.BoolToVisibility}}">
+        <TextBlock Text="Pasta no navegador" VerticalAlignment="Center" Margin="0,0,8,0" />
+        <ComboBox Width="240" Height="26" IsEditable="True" ItemsSource="{Binding Folders}"
+                  Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}"
+                  ToolTip="Valor do parâmetro de pasta (Etapas do Projeto) das vistas criadas." />
+      </StackPanel>
+      <Button DockPanel.Dock="Right" Content="Cancelar" IsCancel="True" Style="{StaticResource Bohrer.Button}" />
+      <Button DockPanel.Dock="Right" Content="{Binding CreateLabel}" IsDefault="True" IsEnabled="{Binding CanCreate}" Click="OnCreate"
+              Style="{StaticResource Bohrer.PrimaryButton}" />
+    </DockPanel>
+  </Grid>
+</Window>

@@ -1,0 +1,11 @@
+bin/
+obj/
+artifacts/
+dist/
+TestResults/
+.vs/
+.vscode/
+*.user
+*.suo
+assets/preview/
+testdata/

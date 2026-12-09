@@ -1,0 +1,82 @@
+<Window x:Class="Bohrer.Revit.Features.Verification.ParameterCheck.ParameterCheckWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Conferir Parâmetros"
+        Width="560" Height="620" MinWidth="460" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip"
+        FontFamily="Segoe UI" FontSize="12.5"
+        Background="White"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Bohrer.Revit;component/Shared/UI/BohrerStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <TextBlock Grid.Row="0" Margin="0,0,0,10" Style="{StaticResource Bohrer.Title}" Text="Quais parâmetros você quer conferir?" />
+
+    <Border Grid.Row="1"
+            Style="{StaticResource Bohrer.WarningBox}"
+            Margin="0,0,0,10"
+            Visibility="{Binding HasMissingDefaults, Converter={StaticResource Bohrer.BoolToVisibility}}">
+      <TextBlock TextWrapping="Wrap" Text="{Binding MissingDefaults}" />
+    </Border>
+
+    <DockPanel Grid.Row="2" Margin="0,0,0,8">
+      <Button DockPanel.Dock="Right" Content="Desmarcar" Click="OnSelectNone" Style="{StaticResource Bohrer.Button}" MinWidth="0" />
+      <Button DockPanel.Dock="Right" Content="Marcar" Click="OnSelectAll" Style="{StaticResource Bohrer.Button}" MinWidth="0"
+              ToolTip="Marca os parâmetros que aparecem na lista (respeita a busca)." />
+      <Grid>
+        <TextBox x:Name="SearchBox" Padding="6,4" VerticalContentAlignment="Center"
+                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Text="Buscar parâmetro..." Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                   Foreground="{StaticResource Bohrer.SubtleTextBrush}">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding HasSearch}" Value="False">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </Grid>
+    </DockPanel>
+
+    <ListBox Grid.Row="3" Style="{StaticResource Bohrer.List}" ItemsSource="{Binding VisibleOptions}">
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center">
+            <TextBlock Margin="6,0,0,0" Text="{Binding Name}" FontWeight="SemiBold" />
+          </CheckBox>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <TextBlock Grid.Row="4" Margin="0,10,0,0" Style="{StaticResource Bohrer.Subtle}" Text="{Binding SelectionSummary}" />
+
+    <StackPanel Grid.Row="5" Margin="0,16,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Content="Criar vistas" IsDefault="True" IsEnabled="{Binding CanCreate}" Click="OnCreate" Style="{StaticResource Bohrer.PrimaryButton}" />
+      <Button Content="Cancelar" IsCancel="True" Style="{StaticResource Bohrer.Button}" />
+    </StackPanel>
+  </Grid>
+</Window>

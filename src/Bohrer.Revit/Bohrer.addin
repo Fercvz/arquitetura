@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>Bohrer</Name>
+    <Assembly>Bohrer\Bohrer.Revit.dll</Assembly>
+    <AddInId>7D3F2A91-4C6B-4E8A-9B12-5F0C8E3A6D47</AddInId>
+    <FullClassName>Bohrer.Revit.App.BohrerApplication</FullClassName>
+    <VendorId>BOHRER</VendorId>
+    <VendorDescription>Bohrer</VendorDescription>
+  </AddIn>
+</RevitAddIns>

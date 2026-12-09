@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>Bohrer.Revit</AssemblyName>
+    <RootNamespace>Bohrer.Revit</RootNamespace>
+    <OutputPath>bin\$(Configuration)\$(RevitVersion)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DefineConstants>$(DefineConstants);REVIT$(RevitVersion)</DefineConstants>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <!-- Cada versão do Revit tem sua pasta obj\<versão>; nenhuma delas entra na compilação da outra. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <!-- API do Revit via NuGet (somente para compilar; em execução o Revit fornece as DLLs). -->
+  <ItemGroup>
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitVersion).*" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RevitVersion).*" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Bohrer.Core\Bohrer.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Projetos WPF não importam System.IO automaticamente. -->
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Bohrer.addin" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    Atalho para desenvolvimento: copia o plugin direto para a pasta de add-ins do Revit.
+      dotnet build -p:RevitVersion=2025 -p:DeployToRevit=true
+  -->
+  <Target Name="DeployToRevit" AfterTargets="Build" Condition="'$(DeployToRevit)' == 'true'">
+    <PropertyGroup>
+      <RevitAddinsDir>$(AppData)\Autodesk\Revit\Addins\$(RevitVersion)</RevitAddinsDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <BohrerDeployFiles Include="$(OutDir)**\*.*" Exclude="$(OutDir)**\*.addin" />
+    </ItemGroup>
+    <Copy SourceFiles="@(BohrerDeployFiles)" DestinationFolder="$(RevitAddinsDir)\Bohrer\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="Bohrer.addin" DestinationFolder="$(RevitAddinsDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Bohrer copiado para $(RevitAddinsDir)" />
+  </Target>
+
+</Project>

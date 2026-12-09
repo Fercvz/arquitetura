@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Regras de negócio puras, sem dependência do Revit: podem ser testadas fora dele. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Bohrer.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>

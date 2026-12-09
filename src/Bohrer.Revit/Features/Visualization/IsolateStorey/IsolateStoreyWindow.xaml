@@ -1,0 +1,91 @@
+<Window x:Class="Bohrer.Revit.Features.Visualization.IsolateStorey.IsolateStoreyWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Isolar Pavimento"
+        Width="460" Height="560" MinWidth="400" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip"
+        FontFamily="Segoe UI" FontSize="12.5"
+        Background="White"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Bohrer.Revit;component/Shared/UI/BohrerStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0" Margin="0,0,0,12">
+      <TextBlock Style="{StaticResource Bohrer.Title}" Text="Qual pavimento você quer ver?" />
+      <TextBlock Style="{StaticResource Bohrer.Subtle}">
+        <Run Text="Vista:" />
+        <Run Text="{Binding ViewName, Mode=OneWay}" FontWeight="SemiBold" />
+      </TextBlock>
+    </StackPanel>
+
+    <Border Grid.Row="1"
+            Style="{StaticResource Bohrer.WarningBox}"
+            Margin="0,0,0,10"
+            Visibility="{Binding UsingAllLevels, Converter={StaticResource Bohrer.BoolToVisibility}}">
+      <TextBlock TextWrapping="Wrap"
+                 Text="Nenhum nível está marcado como &quot;Pavimento da edificação&quot;. Todos os níveis estão sendo usados como pavimentos." />
+    </Border>
+
+    <ListBox Grid.Row="2"
+             Style="{StaticResource Bohrer.List}"
+             ItemsSource="{Binding Storeys}"
+             SelectedItem="{Binding SelectedStorey}"
+             MouseDoubleClick="OnListDoubleClick">
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Margin="12,0,0,0" Text="{Binding ElevationText}" Foreground="{StaticResource Bohrer.SubtleTextBrush}" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <TextBlock Grid.Row="3" Margin="0,10,0,0" Style="{StaticResource Bohrer.Subtle}" Text="{Binding RangeDescription}" />
+
+    <StackPanel Grid.Row="4" Margin="0,14,0,0">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Text="Tolerância no topo:" VerticalAlignment="Center" />
+        <TextBox Width="56" Margin="8,0,6,0" Padding="4,2"
+                 VerticalContentAlignment="Center"
+                 Text="{Binding ToleranceText, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Text="cm" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock Style="{StaticResource Bohrer.Hint}"
+                 Text="Um elemento só conta como &quot;entre os pavimentos&quot; se terminar pelo menos essa distância abaixo do pavimento de cima." />
+      <TextBlock Margin="0,4,0,0"
+                 Foreground="{StaticResource Bohrer.ErrorBrush}"
+                 Text="{Binding ToleranceError}"
+                 Visibility="{Binding HasToleranceError, Converter={StaticResource Bohrer.BoolToVisibility}}" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="5" Margin="0,18,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Content="Aplicar" IsDefault="True" IsEnabled="{Binding CanApply}" Click="OnApply" Style="{StaticResource Bohrer.PrimaryButton}" />
+      <Button Content="Cancelar" IsCancel="True" Style="{StaticResource Bohrer.Button}" />
+    </StackPanel>
+  </Grid>
+</Window>

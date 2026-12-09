@@ -1,0 +1,67 @@
+<Window x:Class="Bohrer.Revit.Shared.UI.MessageWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bohrer"
+        Width="460" MinHeight="150"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        FontFamily="Segoe UI" FontSize="12.5"
+        Background="White"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Bohrer.Revit;component/Shared/UI/BohrerStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <!-- Ícone, título, texto curto e detalhes recolhidos. -->
+    <Grid Margin="22,20,22,18">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <Grid Width="30" Height="30" Margin="0,0,14,0" VerticalAlignment="Top">
+        <Ellipse x:Name="IconCircle" />
+        <TextBlock x:Name="IconGlyph" Foreground="White" FontWeight="Bold" FontSize="15"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Grid>
+
+      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+        <TextBlock x:Name="TitleText" Style="{StaticResource Bohrer.Title}" TextWrapping="Wrap" Margin="0,4,0,0" />
+        <TextBlock x:Name="MessageText" Style="{StaticResource Bohrer.Subtle}" Margin="0,2,0,0" />
+
+        <Expander x:Name="DetailsExpander" Header="Detalhes" Margin="0,12,0,0" Foreground="{StaticResource Bohrer.SubtleTextBrush}">
+          <Border Margin="0,6,0,0" Padding="10,8" CornerRadius="4" Background="#F8F9FA"
+                  BorderBrush="{StaticResource Bohrer.BorderBrush}" BorderThickness="1">
+            <TextBox x:Name="DetailsText" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                     Foreground="{StaticResource Bohrer.TextBrush}" FontSize="12" TextWrapping="Wrap"
+                     MaxHeight="240" VerticalScrollBarVisibility="Auto" />
+          </Border>
+        </Expander>
+      </StackPanel>
+    </Grid>
+
+    <!-- Botões: ações extras à esquerda, resposta à direita. -->
+    <Border Grid.Row="1" Background="#F5F6F7" BorderBrush="{StaticResource Bohrer.BorderBrush}" BorderThickness="0,1,0,0" Padding="16,12">
+      <DockPanel LastChildFill="False">
+        <StackPanel x:Name="ActionsPanel" DockPanel.Dock="Left" Orientation="Horizontal" />
+        <Button x:Name="SecondaryButton" DockPanel.Dock="Right" IsCancel="True" Style="{StaticResource Bohrer.Button}" />
+        <Button x:Name="PrimaryButton" DockPanel.Dock="Right" IsDefault="True" Click="OnPrimary" Style="{StaticResource Bohrer.PrimaryButton}" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>
