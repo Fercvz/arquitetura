@@ -12,7 +12,7 @@ namespace Bohrer.Revit.Features.General;
 [Transaction(TransactionMode.ReadOnly)]
 [RibbonCommand(PanelIds.General, "Sobre", IconKeys.Logo,
     Order = 100,
-    ToolTip = "Versão do Bohrer e pastas de logs e configurações.",
+    ToolTip = "Versão e autor do Bohrer e pastas de logs e configurações.",
     Availability = typeof(AlwaysAvailable))]
 public sealed class AboutCommand : BohrerCommand
 {
@@ -20,7 +20,8 @@ public sealed class AboutCommand : BohrerCommand
     {
         Dialogs.Info(
             $"Bohrer {BohrerInfo.Version}",
-            $"Plugin de verificação e produtividade · Revit {context.Application.Application.VersionNumber}",
+            $"Plugin de verificação e produtividade · Revit {context.Application.Application.VersionNumber}\n" +
+            "Criado por Fernando Zanoni.",
             null,
             Dialogs.OpenFolder("Pasta de logs", Log.Folder),
             Dialogs.OpenFolder("Configurações", BohrerPaths.Root));

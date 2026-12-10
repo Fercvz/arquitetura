@@ -15,6 +15,7 @@ namespace Bohrer.Revit.Features.Visualization.IsolateStorey;
 [Transaction(TransactionMode.Manual)]
 [RibbonCommand(PanelIds.Visualization, "Isolar\nPavimento", IconKeys.IsolateStorey,
     Order = 10,
+    Group = ButtonGroupIds.Isolate,
     ToolTip = "Mostra na vista 3D ativa somente os elementos do pavimento escolhido.",
     Description = "Escolha um pavimento na lista. Na vista 3D ativa, ficam visíveis os elementos desse pavimento " +
                   "e tudo o que está entre ele e o pavimento de cima. O resto é ocultado.\n\n" +
@@ -22,6 +23,8 @@ namespace Bohrer.Revit.Features.Visualization.IsolateStorey;
                   "1. se cabe inteiro entre o pavimento e o de cima, é desse pavimento;\n" +
                   "2. senão, vale o nível ao qual está vinculado;\n" +
                   "3. sem vínculo, vale a posição da base.\n\n" +
+                  "A vista também recebe um filtro do Bohrer: o que for modelado depois no nível de outro pavimento já " +
+                  "fica oculto, sem rodar de novo.\n\n" +
                   "Use Restaurar Vista para desfazer.",
     Availability = typeof(Active3DViewAvailability))]
 public sealed class IsolateStoreyCommand : BohrerCommand

@@ -35,7 +35,8 @@ public sealed class FilterValue : ViewModelBase
 
 /// <summary>
 /// Filtro de uma coluna da tabela, como no Excel: a lista dos valores da coluna, cada um marcado ou não.
-/// É também o cabeçalho da coluna (título e ícone de filtro).
+/// É também o cabeçalho da coluna (título, ícone de filtro e, nas colunas de marcar, a caixa que marca a coluna toda).
+/// Serve a qualquer tabela: as linhas chegam como objeto e <c>value</c> diz o texto de cada uma.
 /// </summary>
 public sealed class ColumnFilter : ViewModelBase
 {
@@ -43,12 +44,12 @@ public sealed class ColumnFilter : ViewModelBase
 
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
-    private readonly Func<RoomRow, string> _value;
-    private readonly Func<RoomRow, double>? _order;
+    private readonly Func<object, string> _value;
+    private readonly Func<object, double>? _order;
     private readonly Action _changed;
     private readonly HashSet<string> _excluded = new(StringComparer.CurrentCulture);
 
-    public ColumnFilter(string title, Func<RoomRow, string> value, Action changed, Func<RoomRow, double>? order = null)
+    public ColumnFilter(string title, Func<object, string> value, Action changed, Func<object, double>? order = null)
     {
         Title = title;
         _value = row => value(row) is { Length: > 0 } text ? text : Empty;
@@ -56,7 +57,16 @@ public sealed class ColumnFilter : ViewModelBase
         _changed = changed;
     }
 
+    /// <summary>Filtro de uma tabela de <typeparamref name="TRow"/>.</summary>
+    public static ColumnFilter For<TRow>(string title, Func<TRow, string> value, Action changed, Func<TRow, double>? order = null) =>
+        new(title, row => value((TRow)row), changed, order is null ? null : row => order((TRow)row));
+
     public string Title { get; }
+
+    /// <summary>Caixa no cabeçalho que marca ou desmarca a coluna toda (só nas colunas de marcar).</summary>
+    public ColumnCheck? Check { get; init; }
+
+    public bool HasCheck => Check is not null;
 
     public ObservableCollection<FilterValue> Values { get; } = new();
 
@@ -69,7 +79,7 @@ public sealed class ColumnFilter : ViewModelBase
         get => Values.All(value => value.IsChecked) ? true : Values.Any(value => value.IsChecked) ? null : false;
         set
         {
-            var check = value ?? false;
+            var check = value == true || AllChecked is null; // misto: marca todos, como no Excel
             foreach (var item in Values)
             {
                 item.SetQuietly(check);
@@ -80,10 +90,10 @@ public sealed class ColumnFilter : ViewModelBase
         }
     }
 
-    public bool Accepts(RoomRow row) => !_excluded.Contains(_value(row));
+    public bool Accepts(object row) => !_excluded.Contains(_value(row));
 
     /// <summary>Monta a lista com os valores das linhas dadas (e os que estão desmarcados, para poder remarcá-los).</summary>
-    public void Load(IEnumerable<RoomRow> rows)
+    public void Load(IEnumerable<object> rows)
     {
         var list = rows.ToList();
         var values = list
@@ -145,5 +155,50 @@ public sealed class ColumnFilter : ViewModelBase
                 return xNumber ? -1 : 1;
             return string.Compare(x, y, StringComparison.CurrentCultureIgnoreCase);
         }
+    }
+}
+
+/// <summary>
+/// Caixa de marcar no cabeçalho de uma coluna: marcada quando todas as linhas visíveis estão marcadas, desmarcada
+/// quando nenhuma, e cheia pela metade (indeterminada) quando há das duas. Clicar marca tudo; se já estava tudo
+/// marcado, desmarca.
+/// </summary>
+public sealed class ColumnCheck : ViewModelBase
+{
+    private readonly Func<bool?> _get;
+    private readonly Action<bool> _set;
+
+    public ColumnCheck(Func<bool?> get, Action<bool> set)
+    {
+        _get = get;
+        _set = set;
+    }
+
+    public bool? IsChecked
+    {
+        get => _get();
+        set
+        {
+            // Clicar no misto (quadradinho cheio) marca todos, como no Excel; o WPF manda "desmarcado".
+            _set(value == true || _get() is null);
+            Refresh();
+        }
+    }
+
+    /// <summary>Chamado quando alguma linha ou o filtro muda.</summary>
+    public void Refresh() => OnPropertyChanged(nameof(IsChecked));
+
+    /// <summary>Estado de um conjunto de valores: todos, nenhum ou misto (nulo).</summary>
+    public static bool? StateOf(IEnumerable<bool> values)
+    {
+        bool any = false, all = true, empty = true;
+        foreach (var value in values)
+        {
+            empty = false;
+            any |= value;
+            all &= value;
+        }
+
+        return empty ? false : all ? true : any ? null : false;
     }
 }

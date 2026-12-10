@@ -11,6 +11,13 @@ public sealed class StoreyClassifierOptions
 
     /// <summary>Folga aceita abaixo da cota do pavimento. Padrão: 1 cm.</summary>
     public double BottomTolerance { get; init; } = LengthUnits.FromCentimeters(1);
+
+    /// <summary>
+    /// Um nível marcado como pavimento até esta distância acima de outro pavimento é auxiliar dele (ex.: o nível da
+    /// escada 2,5 cm acima do piso). Padrão: 10 cm, menos que a laje entre um forro e o piso de cima (que continuam
+    /// separados).
+    /// </summary>
+    public double MergeDistance { get; init; } = LengthUnits.FromCentimeters(10);
 }
 
 /// <summary>Conversões entre centímetros e pés (unidade interna do Revit).</summary>

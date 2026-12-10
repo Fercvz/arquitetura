@@ -60,6 +60,9 @@ public static class IconLibrary
             case IconKeys.Settings:
                 DrawSettings(canvas);
                 break;
+            case IconKeys.Help:
+                DrawHelp(canvas);
+                break;
             case IconKeys.HideLinks:
                 DrawChain(canvas, palette.Stroke);
                 DrawSlash(canvas);
@@ -118,15 +121,17 @@ public static class IconLibrary
     }
 
     /// <summary>Três lajes, duas destacadas (vários pavimentos numa vista), e um "+".</summary>
+    /// <summary>Lajes empilhadas no centro do ícone, com o "+" no canto de cima.</summary>
     private static void DrawCreateViews(IconCanvas c)
     {
-        Point[] Slab(double y) => new[] { c.P(2.5, y + 6), c.P(16.5, y + 6), c.P(22.5, y), c.P(8.5, y) };
+        // As lajes (o desenho principal) ficam centradas em x = 16; o "+" ocupa o canto livre acima da de cima.
+        Point[] Slab(double y) => new[] { c.P(6, y + 6), c.P(20, y + 6), c.P(26, y), c.P(12, y) };
 
         c.Polygon(null, c.Palette.Muted, Slab(24));
         c.Polygon(c.Palette.AccentFill, c.Palette.Accent, Slab(16.5));
-        c.Polygon(c.Palette.AccentFill, c.Palette.Accent, Slab(9));
-        c.Polyline(c.Palette.Stroke, false, c.P(26, 1.5), c.P(26, 10.5));
-        c.Polyline(c.Palette.Stroke, false, c.P(21.5, 6), c.P(30.5, 6));
+        c.Polygon(c.Palette.AccentFill, c.Palette.Accent, Slab(9.5));
+        c.Polyline(c.Palette.Stroke, false, c.P(27, 1), c.P(27, 8));
+        c.Polyline(c.Palette.Stroke, false, c.P(23.5, 4.5), c.P(30.5, 4.5));
     }
 
     /// <summary>Três lajes empilhadas, com a do meio destacada.</summary>
@@ -226,6 +231,21 @@ public static class IconLibrary
 
         c.Polygon(null, c.Palette.Stroke, points.ToArray());
         c.Shape(new EllipseGeometry(c.Q(center, center), c.L(4.5), c.L(4.5)), c.Palette.AccentFill, c.Palette.Accent);
+    }
+
+    /// <summary>Ponto de interrogação no círculo (ajuda).</summary>
+    private static void DrawHelp(IconCanvas c)
+    {
+        c.Shape(new EllipseGeometry(c.Q(16, 16), c.L(13), c.L(13)), null, c.Palette.Stroke);
+
+        // Gancho da interrogação: arco de cima, curva para dentro e haste curta; o ponto embaixo.
+        var hook = new PathFigure { StartPoint = c.Q(12.1, 12.4), IsClosed = false, IsFilled = false };
+        hook.Segments.Add(new ArcSegment(c.Q(17.8, 16), new Size(c.L(3.95), c.L(3.95)), 0, true, SweepDirection.Clockwise, true));
+        hook.Segments.Add(new BezierSegment(c.Q(16.7, 16.6), c.Q(16, 17.4), c.Q(16, 18.6), true));
+        hook.Segments.Add(new LineSegment(c.Q(16, 19.4), true));
+        var thickness = Math.Max(c.Stroke, Math.Round(c.L(2.6) * 2) / 2);
+        c.Shape(new PathGeometry(new[] { hook }), null, c.Palette.Accent, thickness);
+        c.Shape(new EllipseGeometry(c.Q(16, 23.4), c.L(1.75), c.L(1.75)), c.Palette.Accent, null);
     }
 
     /// <summary>Seta circular (restaurar) em volta de uma laje.</summary>

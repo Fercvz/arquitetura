@@ -11,6 +11,7 @@ namespace Bohrer.Revit.Features.Visualization.Links;
 [Transaction(TransactionMode.Manual)]
 [RibbonCommand(PanelIds.Visualization, "Ocultar\nVínculos", IconKeys.HideLinks,
     Order = 50,
+    Group = ButtonGroupIds.Links,
     ToolTip = "Oculta na vista ativa todos os vínculos Revit e IFC.",
     Description = "Oculta os modelos vinculados (Revit e IFC) que aparecem na vista ativa. " +
                   "Use Mostrar Vínculos para exibi-los de novo.",

@@ -2,6 +2,7 @@ using System.Globalization;
 using Autodesk.Revit.DB;
 using Bohrer.Core.Storeys;
 using Bohrer.Revit.Commands;
+using Bohrer.Revit.Infrastructure;
 using Bohrer.Revit.Infrastructure.Logging;
 using Bohrer.Revit.Infrastructure.RevitUi;
 using Bohrer.Revit.Infrastructure.Settings;
@@ -17,10 +18,12 @@ internal sealed class IsolateStoreyService
 
     private readonly Document _document;
     private readonly StoreyAnalyzer _analyzer;
+    private readonly IsolateStoreySettings _settings;
 
     public IsolateStoreyService(Document document, IsolateStoreySettings settings)
     {
         _document = document;
+        _settings = settings;
         _analyzer = new StoreyAnalyzer(document, settings);
     }
 
@@ -37,10 +40,11 @@ internal sealed class IsolateStoreyService
         using var transaction = new Transaction(_document, "Bohrer: Isolar pavimento");
         transaction.Start();
 
-        // 1. Desfaz a aplicação anterior (só o que o Bohrer ocultou) e desliga modos temporários.
+        // 1. Desfaz a aplicação anterior (só o que o Bohrer ocultou, e o filtro dele) e desliga modos temporários.
         var temporaryModeDisabled = ViewGuards.DisableTemporaryModes(view);
         var restored = ViewStateStorage.RestoreHiddenElements(view, FeatureKey);
-        if (restored > 0 || temporaryModeDisabled)
+        var unfiltered = StoreyViewFilter.RemoveFromView(_document, view);
+        if (restored > 0 || temporaryModeDisabled || unfiltered > 0)
             _document.Regenerate();
 
         // 2. Classifica cada elemento visível e separa o que é de outros pavimentos.
@@ -48,6 +52,8 @@ internal sealed class IsolateStoreyService
         var visibleByReason = new Dictionary<AssignmentReason, int>();
         var skipped = new Dictionary<SkipReason, int>();
         var nestedHidden = 0;
+        var kept = new List<Element>();
+        var hidden = new List<Element>();
 
         foreach (var analysis in _analyzer.AnalyzeVisible(_document, view).ToList())
         {
@@ -58,10 +64,12 @@ internal sealed class IsolateStoreyService
             else if (storeyIds.Contains(assignment.StoreyId))
             {
                 visibleByReason[assignment.Reason] = visibleByReason.GetValueOrDefault(assignment.Reason) + 1;
+                kept.Add(analysis.Element);
             }
             else
             {
                 toHide.Add(analysis.Element.Id);
+                hidden.Add(analysis.Element);
                 if (analysis.Parent is not null)
                     nestedHidden++;
             }
@@ -70,6 +78,11 @@ internal sealed class IsolateStoreyService
         // 3. Oculta e registra no .rvt o que foi ocultado, para o Restaurar Vista.
         if (toHide.Count > 0)
             view.HideElements(toHide);
+
+        // 4. Filtro por nível: o que for modelado depois em outro pavimento já nasce oculto nesta vista.
+        var filter = StoreyViewFilter.Apply(_document, view, _analyzer.Classifier, storeys, storeyName,
+            LengthUnits.FromCentimeters(_settings.TopToleranceCm), kept, hidden);
+        StoreyViewFilter.DeleteUnused(_document);
 
         ViewStateStorage.Set(view, FeatureKey, new HiddenElementsRecord
         {
@@ -90,11 +103,11 @@ internal sealed class IsolateStoreyService
                  $"{toHide.Count} ocultados ({nestedHidden} famílias aninhadas), {restored} reexibidos da aplicação anterior, " +
                  $"fora da análise: {string.Join(", ", skipped.Select(pair => $"{pair.Key} {pair.Value}"))}.");
 
-        return new IsolateStoreyResult(storeyName, visible, toHide.Count, temporaryModeDisabled);
+        return new IsolateStoreyResult(storeyName, visible, toHide.Count, temporaryModeDisabled, filter);
     }
 }
 
-internal sealed record IsolateStoreyResult(string StoreyName, int Visible, int Hidden, bool TemporaryModeDisabled)
+internal sealed record IsolateStoreyResult(string StoreyName, int Visible, int Hidden, bool TemporaryModeDisabled, StoreyFilterResult Filter)
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
@@ -102,9 +115,21 @@ internal sealed record IsolateStoreyResult(string StoreyName, int Visible, int H
 
     public string HiddenText => Hidden.ToString("N0", PtBr);
 
+    /// <summary>Uma linha sobre o filtro da vista.</summary>
+    public string FilterText => Filter switch
+    {
+        { NotApplied: { } reason } => $"Filtro não aplicado: {reason}. O que for modelado depois em outro pavimento vai aparecer.",
+        { Filters: 0 } => "O modelo tem um pavimento só: sem filtro.",
+        { Conflicts: > 0 } => "Filtro aplicado: o que for modelado depois em outro pavimento já fica oculto. " +
+                              $"{Filter.Conflicts.ToString("N0", PtBr)} elementos deste pavimento vinculados ao nível de outro também " +
+                              "ficaram ocultos (lista no log).",
+        _ => "Filtro aplicado: o que for modelado depois em outro pavimento já fica oculto.",
+    };
+
     public string ToSummary()
     {
         var text = $"{VisibleText} visíveis · {HiddenText} ocultados";
+        text += "\n" + FilterText;
         if (TemporaryModeDisabled)
             text += "\nO modo temporário da vista foi desligado.";
         return text;

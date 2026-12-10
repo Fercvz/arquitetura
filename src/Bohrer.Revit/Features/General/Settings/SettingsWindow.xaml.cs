@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Markup;
+using Bohrer.Revit.Features.Detailing.FinishLayers;
 using Bohrer.Revit.Shared.Icons;
 
 namespace Bohrer.Revit.Features.General.Settings;
@@ -20,6 +21,13 @@ internal partial class SettingsWindow : Window
         Icon = IconRenderer.Render(IconKeys.Logo, 32, IconTheme.Light);
         AddCategoryColumns(viewModel.ParameterMatrix);
         Loaded += (_, _) => SearchBox.Focus();
+
+        // Aba Camadas: o cabeçalho de cada coluna passa a ser o filtro dela (caixa da coluna, título e funil).
+        foreach (var column in WallsGrid.Columns)
+        {
+            if (column.Header is string title && viewModel.Finish.Filters.FirstOrDefault(filter => filter.Title == title) is { } columnFilter)
+                column.Header = columnFilter;
+        }
     }
 
     /// <summary>Uma coluna de caixas de marcação por categoria (a quantidade vem do código, não do XAML).</summary>
@@ -70,6 +78,27 @@ internal partial class SettingsWindow : Window
         if (sender is DataGridColumnHeader { Column.Header: MatrixColumn column })
             _viewModel.ParameterMatrix.ToggleColumn(column.Index);
     }
+
+    /// <summary>Aba Camadas: o funil do cabeçalho abre a lista de valores da coluna.</summary>
+    private void OnFilterClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true; // não ordena a coluna
+        if (sender is not FrameworkElement { DataContext: ColumnFilter filter } button)
+            return;
+
+        _viewModel.Finish.LoadFilter(filter);
+        FilterPopup.DataContext = filter;
+        FilterPopup.PlacementTarget = button;
+        FilterPopup.IsOpen = true;
+    }
+
+    private void OnFilterClear(object sender, RoutedEventArgs e)
+    {
+        (FilterPopup.DataContext as ColumnFilter)?.Clear();
+        FilterPopup.IsOpen = false;
+    }
+
+    private void OnFilterClose(object sender, RoutedEventArgs e) => FilterPopup.IsOpen = false;
 
     private void OnSelectAll(object sender, RoutedEventArgs e) => _viewModel.ParameterMatrix.SetAllVisible(true);
 

@@ -1,0 +1,41 @@
+<Window x:Class="Bohrer.Revit.Features.General.Help.HelpWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ajuda do Bohrer"
+        Width="1060" Height="680" MinWidth="720" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip"
+        FontFamily="Segoe UI" FontSize="12.5"
+        Foreground="#1F1F1F"
+        Background="White"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Bohrer.Revit;component/Shared/UI/BohrerStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <!-- As abas são montadas no código a partir de HelpCatalog (Bohrer.Core): os textos ficam num lugar só. -->
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <TabControl x:Name="Tabs" Grid.Row="0" Padding="0" />
+
+    <DockPanel Grid.Row="1" Margin="0,16,0,0" LastChildFill="False">
+      <Button DockPanel.Dock="Right" Content="Fechar" Style="{StaticResource Bohrer.PrimaryButton}"
+              IsCancel="True" IsDefault="True" Click="Close_Click" />
+      <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0"
+                 Style="{StaticResource Bohrer.Hint}"
+                 Text="Botão cinza na faixa: a vista aberta não serve para ele (veja a aba Início)." />
+    </DockPanel>
+  </Grid>
+</Window>

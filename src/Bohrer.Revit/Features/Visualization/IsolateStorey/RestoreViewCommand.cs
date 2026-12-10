@@ -14,7 +14,8 @@ namespace Bohrer.Revit.Features.Visualization.IsolateStorey;
 [RibbonCommand(PanelIds.Visualization, "Restaurar\nVista", IconKeys.RestoreView,
     Order = 30,
     ToolTip = "Mostra de novo os elementos que o Isolar Pavimento ocultou na vista 3D ativa.",
-    Description = "Reexibe somente o que o Bohrer ocultou. Elementos que você ocultou manualmente continuam ocultos.",
+    Description = "Reexibe somente o que o Bohrer ocultou e tira o filtro do Isolar da vista. Elementos que você ocultou " +
+                  "manualmente continuam ocultos.",
     Availability = typeof(Active3DViewAvailability))]
 public sealed class RestoreViewCommand : BohrerCommand
 {
@@ -38,6 +39,8 @@ public sealed class RestoreViewCommand : BohrerCommand
         {
             transaction.Start();
             restored = ViewStateStorage.RestoreHiddenElements(view, IsolateStoreyService.FeatureKey);
+            StoreyViewFilter.RemoveFromView(document, view);
+            StoreyViewFilter.DeleteUnused(document);
             transaction.Commit();
         }
 

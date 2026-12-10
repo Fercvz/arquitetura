@@ -4,8 +4,9 @@ using Bohrer.Revit.Infrastructure.Logging;
 namespace Bohrer.Revit.Infrastructure.RevitUi;
 
 /// <summary>
-/// Apaga os avisos (não os erros) do Revit durante uma transação, para não abrir uma janela a cada elemento criado.
-/// Os avisos apagados ficam registrados no log e contados.
+/// Apaga os avisos do Revit durante uma transação, para não abrir uma janela a cada elemento criado. Dos erros, só
+/// resolve os que se resolvem desunindo elementos ("Não é possível manter os elementos unidos"), como o botão
+/// Desunir elementos da janela do Revit. Os outros erros seguem para o Revit. Tudo fica registrado no log e contado.
 /// </summary>
 internal sealed class WarningSwallower : IFailuresPreprocessor
 {
@@ -27,21 +28,34 @@ internal sealed class WarningSwallower : IFailuresPreprocessor
 
     public FailureProcessingResult PreprocessFailures(FailuresAccessor failuresAccessor)
     {
+        var resolved = false;
         foreach (var failure in failuresAccessor.GetFailureMessages())
         {
-            if (failure.GetSeverity() != FailureSeverity.Warning)
+            var severity = failure.GetSeverity();
+            var unjoin = severity == FailureSeverity.Error && failure.HasResolutionOfType(FailureResolutionType.DetachElements);
+            if (severity != FailureSeverity.Warning && !unjoin)
                 continue;
 
             var text = failure.GetDescriptionText();
             var elements = Describe(failuresAccessor.GetDocument(), failure.GetFailingElementIds().Concat(failure.GetAdditionalElementIds()));
             if (_descriptions.Add($"{text}|{elements}"))
-                Log.Info($"Aviso do Revit ignorado: {text} [{elements}]");
+                Log.Info(unjoin ? $"Erro do Revit resolvido desunindo os elementos: {text} [{elements}]" : $"Aviso do Revit ignorado: {text} [{elements}]");
 
-            failuresAccessor.DeleteWarning(failure);
+            if (unjoin)
+            {
+                failure.SetCurrentResolutionType(FailureResolutionType.DetachElements);
+                failuresAccessor.ResolveFailure(failure);
+                resolved = true;
+            }
+            else
+            {
+                failuresAccessor.DeleteWarning(failure);
+            }
+
             Count++;
         }
 
-        return FailureProcessingResult.Continue;
+        return resolved ? FailureProcessingResult.ProceedWithCommit : FailureProcessingResult.Continue;
     }
 
     /// <summary>"Walls: PINTURA BRANCA (id 123); Walls: ALV 14 (id 456)", para saber no log quem gerou o aviso.</summary>

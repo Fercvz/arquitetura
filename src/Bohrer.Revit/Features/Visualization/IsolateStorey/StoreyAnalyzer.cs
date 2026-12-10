@@ -1,6 +1,7 @@
 using Autodesk.Revit.DB;
 using Bohrer.Core.Storeys;
 using Bohrer.Revit.Infrastructure;
+using Bohrer.Revit.Infrastructure.Logging;
 using Bohrer.Revit.Infrastructure.Settings;
 
 namespace Bohrer.Revit.Features.Visualization.IsolateStorey;
@@ -38,6 +39,11 @@ internal sealed class StoreyAnalyzer
             BottomTolerance = LengthUnits.FromCentimeters(settings.BottomToleranceCm),
         });
         _associationOnly = CategoryNames.Parse(settings.AssociationOnlyCategories, "AssociationOnlyCategories");
+        if (Classifier.MergedLevels.Count > 0)
+        {
+            Log.Info("Pavimentos: níveis colados num pavimento contam como dele: " +
+                     string.Join("; ", Classifier.MergedLevels.Select(pair => $"'{pair.Level.Name}' → {pair.Storey.Name}")) + ".");
+        }
     }
 
     public IReadOnlyList<LevelInfo> Levels { get; }
