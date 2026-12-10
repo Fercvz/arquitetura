@@ -15,6 +15,7 @@ Plugin com a aba **Bohrer** na faixa de opções do Revit.
 | Detalhamento | **Camadas de Acabamento** | Tabela de ambientes: escolha os tipos de reboco, pintura e rodapé de cada um, e o Bohrer cria as camadas coladas nas paredes e pilares. |
 | Documentação | **Cota de Nível** | Em planta, onde o revestimento está sobre o contrapiso: abre a cota de nível do próprio Revit (com a prévia de sempre) e troca cada cota colocada por duas, uma sobre a outra, com NA (topo do revestimento) e NO (base do contrapiso). Os valores se atualizam com o modelo. |
 | Bohrer | **Configurações** | Ajustes dos botões, gravados no modelo. Aba Parâmetro: matriz parâmetro × categoria com as categorias conferidas de cada parâmetro. Aba Camadas: o acabamento padrão e o que cada tipo de parede recebe. Aba Cota de nível: as palavras que reconhecem o contrapiso e o revestimento. |
+| Bohrer | **Ajuda** | Janela com uma aba por botão, escrita para quem não conhece o plugin: para que serve, o que conferir antes de usar, o passo a passo e as regras que ele segue. A aba Início mostra o que o modelo precisa ter e em que vista cada botão funciona. Fica aberta enquanto se trabalha no Revit. |
 | Bohrer | **Sobre** | Versão, autor (Fernando Zanoni) e atalhos para as pastas de logs e configurações. |
 
 **Isolar** e **Vínculos** são botões com seta, como o "3D View" do Revit: clique e escolha o comando na lista.
@@ -295,6 +296,18 @@ Palavras e folga ficam no modelo (Configurações › Cota de nível); sem elas,
 [`NativeSpotSession.cs`](src/Bohrer.Revit/Features/Documentation/SpotElevation/NativeSpotSession.cs). A regra do empilhamento fica em
 [`FloorStack.cs`](src/Bohrer.Core/Documentation/FloorStack.cs), com testes.
 
+## Ajuda (Bohrer)
+
+Abre em qualquer momento, até sem projeto aberto, e não trava o Revit: dá para seguir o "Antes de usar" com a janela
+aberta. Clicar de novo traz a mesma janela para a frente. Cada aba tem o ícone e o painel do botão, onde ele funciona,
+**Antes de usar** (lista para marcar), **Passo a passo**, **Regras** e **Atenção**; a aba **Início** junta o que o
+modelo precisa ter, o que vale para todos os botões e a tabela de onde cada um funciona (clicar no nome abre a aba).
+
+Os textos ficam em [`HelpCatalog.cs`](src/Bohrer.Core/Help/HelpCatalog.cs), com `**negrito**`, `*itálico*` e
+`` `código` ``; a janela ([`HelpWindow`](src/Bohrer.Revit/Features/General/Help/HelpWindow.xaml.cs)) monta as abas a
+partir dele. **Ao mudar a regra de um botão, atualize também o texto da Ajuda** (os testes conferem que toda aba tem
+passo a passo e regras e que a marcação fecha).
+
 ## Instalar e desinstalar
 
 - **`Bohrer-Setup-<versão>.exe`**: instala para o usuário atual, **sem precisar de administrador**, em
@@ -338,7 +351,7 @@ A versão do plugin fica em `<Version>` no [`Directory.Build.props`](Directory.B
 
 ```
 src/
-  Bohrer.Core/                 Regras puras, sem Revit (testáveis)
+  Bohrer.Core/                 Regras puras, sem Revit (testáveis), e os textos da Ajuda
   Bohrer.Revit/                O plugin
     App/                       Inicialização, aba e painéis (RibbonLayout.cs)
     Commands/                  Base dos comandos, atributo do botão, regras de habilitação
@@ -352,9 +365,9 @@ src/
       Verification/ParameterCheck/   Parâmetro
       Detailing/FinishLayers/        Camadas de Acabamento
       Documentation/SpotElevation/   Cota de Nível
-      General/                       Sobre e Configurações
+      General/                       Sobre, Configurações e Ajuda
 tests/Bohrer.Core.Tests/       Testes da regra de pavimentos, dos nomes de vista, do recorte das camadas, da divisão das linhas
-                               de separação, da matriz de categorias e do empilhamento de pisos da cota
+                               de separação, da matriz de categorias, do empilhamento de pisos da cota e dos textos da Ajuda
 tools/Bohrer.IconExport/       Gera assets/bohrer.ico e as prévias dos ícones
 installer/                     Scripts do Inno Setup (instalador e desinstalador)
 ```
@@ -382,6 +395,7 @@ public sealed class MyCommand : BohrerCommand
 ```
 
 O botão aparece sozinho no painel ao abrir o Revit. Erros são gravados no log e mostrados ao usuário pela classe base.
+Escreva também a aba dele na Ajuda, em `HelpCatalog.cs`.
 
 - **Painel novo:** adicione o Id em `PanelIds` e uma linha em `RibbonLayout.Panels` (a ordem da lista é a ordem na aba).
 - **Ícone novo:** adicione a chave em `IconKeys` e o desenho em `IconLibrary` (grade de 32×32). Rode

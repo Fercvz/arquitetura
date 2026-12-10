@@ -20,9 +20,10 @@ public static class IconKeys
     public const string FinishLayers = "finish-layers";
     public const string Settings = "settings";
     public const string SpotElevation = "spot-elevation";
+    public const string Help = "help";
 
     public static IReadOnlyList<string> All { get; } = new[]
     {
-        Logo, LogoTile, CreateViews, IsolateStorey, IsolateBatch, RestoreView, Report, ParameterCheck, HideLinks, ShowLinks, FinishLayers, SpotElevation, Settings,
+        Logo, LogoTile, CreateViews, IsolateStorey, IsolateBatch, RestoreView, Report, ParameterCheck, HideLinks, ShowLinks, FinishLayers, SpotElevation, Settings, Help,
     };
 }
