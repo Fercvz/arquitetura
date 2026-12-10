@@ -47,11 +47,14 @@ public sealed class RoomRow : ViewModelBase
 
     public RoomRow(
         long roomId, string levelName, double levelElevation, string number, string name, string status, bool isManual, int bohrerLayers,
-        bool isOtherOption = false)
+        bool isOtherOption = false, string optionName = FinishLayersViewModel.MainModel, string? storeyName = null, double? storeyElevation = null)
     {
         RoomId = roomId;
+        OptionName = optionName;
         LevelName = levelName;
         LevelElevation = levelElevation;
+        StoreyName = storeyName ?? levelName;
+        StoreyElevation = storeyElevation ?? levelElevation;
         Number = number;
         Name = name;
         Status = status;
@@ -66,9 +69,24 @@ public sealed class RoomRow : ViewModelBase
 
     public double LevelElevation { get; }
 
+    /// <summary>Pavimento do ambiente: o próprio nível ou, num nível auxiliar (ex.: o da escada), o pavimento de baixo.</summary>
+    public string StoreyName { get; }
+
+    public double StoreyElevation { get; }
+
+    /// <summary>Num nível auxiliar, o pavimento e o nível; senão, só o pavimento.</summary>
+    public string StoreyText => LevelName == StoreyName ? StoreyName : $"{StoreyName} · {LevelName}";
+
+    public string StoreyToolTip => LevelName == StoreyName
+        ? $"Nível {LevelName}"
+        : $"Ambiente no nível auxiliar {LevelName}, que fica no pavimento {StoreyName}.";
+
     public string Number { get; }
 
     public string Name { get; }
+
+    /// <summary>Design Option do ambiente ("Main Model" quando não está em nenhuma).</summary>
+    public string OptionName { get; }
 
     /// <summary>Situação do ambiente (camadas do Bohrer, acabamento manual...).</summary>
     public string Status { get; }
@@ -226,43 +244,58 @@ public enum FinishAction
 /// <summary>Tabela Ambiente × (reboco, pintura, rodapé) para criar ou remover as camadas de acabamento.</summary>
 public sealed class FinishLayersViewModel : ViewModelBase
 {
-    public const string AllLevels = "Todos os níveis";
+    public const string AllLevels = "Todos os pavimentos";
+    public const string AllOptions = "Todas as opções";
+    public const string MainModel = "Main Model";
 
     private string _levelFilter = AllLevels;
+    private string _optionFilter = AllOptions;
     private string _searchText = string.Empty;
     private RoomRow? _currentRow;
 
     public FinishLayersViewModel(
         IReadOnlyList<RoomRow> rows,
         IReadOnlyList<TypeOption> wallTypes,
-        IReadOnlyList<TypeOption> baseboardTypes)
+        IReadOnlyList<TypeOption> baseboardTypes,
+        RoomRow? defaultRow = null,
+        IReadOnlyList<string>? designOptions = null,
+        string? activeOption = null)
     {
+        DefaultRow = defaultRow;
+        Options = new[] { AllOptions, MainModel }
+            .Concat((designOptions ?? Array.Empty<string>()).Concat(rows.Select(row => row.OptionName)).Where(name => name != MainModel).Distinct())
+            .ToList();
+        HasOptions = Options.Count > 2;
+        ActiveOptionText = activeOption is null
+            ? "Cria no Main Model (opção ativa)."
+            : $"Cria na opção {activeOption} (a ativa no Revit).";
         Rows = new ObservableCollection<RoomRow>(rows);
         WallTypes = new[] { TypeOption.None }.Concat(wallTypes).ToList();
         BaseboardTypes = new[] { TypeOption.None }.Concat(baseboardTypes).ToList();
         Levels = new[] { AllLevels }
-            .Concat(rows.GroupBy(row => row.LevelName).OrderBy(group => group.First().LevelElevation).Select(group => group.Key))
+            .Concat(rows.GroupBy(row => row.StoreyName).OrderBy(group => group.First().StoreyElevation).Select(group => group.Key))
             .ToList();
 
         Explanation =
             "Escolha os tipos de reboco, pintura e rodapé de cada ambiente e marque as linhas. As camadas nascem no topo do piso, " +
-            "coladas na face das paredes e pilares. Altura vazia = acompanha a parede. Paredes de drywall recebem só pintura.";
+            "coladas na face das paredes e pilares. Altura vazia = acompanha a parede. O que cada tipo de parede recebe " +
+            "(ex.: drywall sem reboco) e o padrão ficam em Configurações › Camadas.";
         ManualCount = rows.Count(row => row.IsManual);
         OtherOptionCount = rows.Count(row => row.IsOtherOption);
 
         // Filtros das colunas (o título de cada um é o cabeçalho da coluna na janela).
         Filters = new[]
         {
-            new ColumnFilter("Nível", row => row.LevelName, RefreshFilter, row => row.LevelElevation),
-            new ColumnFilter("Nº", row => row.Number, RefreshFilter),
-            new ColumnFilter("Ambiente", row => row.Name, RefreshFilter),
-            new ColumnFilter("Reboco", row => row.Plaster.IsNone ? string.Empty : row.Plaster.Display, RefreshFilter),
-            new ColumnFilter("Alt. reboco (cm)", row => row.PlasterHeightText, RefreshFilter),
-            new ColumnFilter("Pintura", row => row.Paint.IsNone ? string.Empty : row.Paint.Display, RefreshFilter),
-            new ColumnFilter("Até o forro", row => row.PaintToCeiling ? "Sim" : "Não", RefreshFilter),
-            new ColumnFilter("Alt. pintura (cm)", row => row.PaintHeightText, RefreshFilter),
-            new ColumnFilter("Rodapé", row => row.Baseboard.IsNone ? string.Empty : row.Baseboard.Display, RefreshFilter),
-            new ColumnFilter("Situação", row => row.Status, RefreshFilter),
+            ColumnFilter.For<RoomRow>("Pavimento", row => row.StoreyName, RefreshFilter, row => row.StoreyElevation),
+            ColumnFilter.For<RoomRow>("Nº", row => row.Number, RefreshFilter),
+            ColumnFilter.For<RoomRow>("Ambiente", row => row.Name, RefreshFilter),
+            ColumnFilter.For<RoomRow>("Reboco", row => row.Plaster.IsNone ? string.Empty : row.Plaster.Display, RefreshFilter),
+            ColumnFilter.For<RoomRow>("Alt. reboco (cm)", row => row.PlasterHeightText, RefreshFilter),
+            ColumnFilter.For<RoomRow>("Pintura", row => row.Paint.IsNone ? string.Empty : row.Paint.Display, RefreshFilter),
+            ColumnFilter.For<RoomRow>("Até o forro", row => row.PaintToCeiling ? "Sim" : "Não", RefreshFilter),
+            ColumnFilter.For<RoomRow>("Alt. pintura (cm)", row => row.PaintHeightText, RefreshFilter),
+            ColumnFilter.For<RoomRow>("Rodapé", row => row.Baseboard.IsNone ? string.Empty : row.Baseboard.Display, RefreshFilter),
+            ColumnFilter.For<RoomRow>("Situação", row => row.Status, RefreshFilter),
         };
 
         VisibleRows = CollectionViewSource.GetDefaultView(Rows);
@@ -281,6 +314,15 @@ public sealed class FinishLayersViewModel : ViewModelBase
     public IReadOnlyList<TypeOption> BaseboardTypes { get; }
 
     public IReadOnlyList<string> Levels { get; }
+
+    /// <summary>Filtro de Design Option: todas, só o Main Model ou uma opção (com os ambientes do Main, que valem em todas).</summary>
+    public IReadOnlyList<string> Options { get; }
+
+    /// <summary>O modelo tem Design Options: mostra o filtro.</summary>
+    public bool HasOptions { get; }
+
+    /// <summary>Onde as camadas vão nascer: a opção ativa no Revit.</summary>
+    public string ActiveOptionText { get; }
 
     public string Explanation { get; }
 
@@ -331,6 +373,26 @@ public sealed class FinishLayersViewModel : ViewModelBase
             if (SetField(ref _levelFilter, value ?? AllLevels))
                 RefreshFilter();
         }
+    }
+
+    public string OptionFilter
+    {
+        get => _optionFilter;
+        set
+        {
+            if (SetField(ref _optionFilter, value ?? AllOptions))
+                RefreshFilter();
+        }
+    }
+
+    /// <summary>
+    /// Caixa do cabeçalho da coluna de marcar: marcada se todas as linhas visíveis (que podem ser marcadas) estão
+    /// marcadas, vazia se nenhuma, cheia pela metade se há das duas. Marcar ou desmarcar vale só para as visíveis.
+    /// </summary>
+    public bool? AllSelected
+    {
+        get => ColumnCheck.StateOf(Rows.Where(row => row.CanSelect && IsVisible(row)).Select(row => row.IsSelected));
+        set => SelectAll(value == true || AllSelected is null); // misto: marca todos
     }
 
     public string SearchText
@@ -396,6 +458,50 @@ public sealed class FinishLayersViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Padrão das Configurações (aba Camadas). Nulo: não configurado.</summary>
+    public RoomRow? DefaultRow { get; }
+
+    public bool CanApplyDefault => DefaultRow is { HasAnyLayer: true } && SelectedRows.Count > 0;
+
+    public string ApplyDefaultHint
+    {
+        get
+        {
+            if (DefaultRow is not { HasAnyLayer: true } source)
+                return "Nenhum padrão configurado: escolha o padrão em Configurações › Camadas.";
+
+            var parts = new List<string>();
+            if (!source.Plaster.IsNone)
+                parts.Add($"reboco {source.Plaster.Name}" + (source.PlasterHeightCm is { } h ? $" até {h:0.##} cm" : string.Empty));
+            if (!source.Paint.IsNone)
+                parts.Add($"pintura {source.Paint.Name}" + (source.PaintToCeiling ? " até o forro" : string.Empty) +
+                          (source.PaintHeightCm is { } p ? $" ({p:0.##} cm sem forro)" : string.Empty));
+            if (!source.Baseboard.IsNone)
+                parts.Add($"rodapé {source.Baseboard.Name}");
+
+            var targets = SelectedRows.Count;
+            var to = targets switch
+            {
+                0 => "Marque as linhas que vão receber o padrão",
+                1 => "Substitui as escolhas de 1 linha marcada",
+                _ => $"Substitui as escolhas de {targets} linhas marcadas",
+            };
+            return $"{to} pelo padrão: {string.Join("; ", parts)}.";
+        }
+    }
+
+    /// <summary>Copia o padrão para as linhas marcadas, substituindo tudo. Retorna quantas mudaram.</summary>
+    public int ApplyDefaultToSelected()
+    {
+        if (DefaultRow is not { HasAnyLayer: true } source)
+            return 0;
+
+        var targets = SelectedRows;
+        foreach (var row in targets)
+            row.CopyFrom(source);
+        return targets.Count;
+    }
+
     private static string Describe(RoomRow row) => string.IsNullOrWhiteSpace(row.Number) ? row.Name : $"{row.Number} {row.Name}";
 
     public string SelectionSummary
@@ -449,7 +555,11 @@ public sealed class FinishLayersViewModel : ViewModelBase
     /// <summary>A linha passa pelo nível, pela busca e pelos filtros das colunas (menos o filtro <paramref name="except"/>).</summary>
     private bool IsVisible(RoomRow row, ColumnFilter? except)
     {
-        if (_levelFilter != AllLevels && row.LevelName != _levelFilter)
+        if (_levelFilter != AllLevels && row.StoreyName != _levelFilter)
+            return false;
+
+        if (_optionFilter == MainModel && row.OptionName != MainModel ||
+            _optionFilter != AllOptions && _optionFilter != MainModel && row.OptionName != _optionFilter && row.OptionName != MainModel)
             return false;
 
         if (Filters.Any(filter => filter != except && !filter.Accepts(row)))
@@ -475,6 +585,9 @@ public sealed class FinishLayersViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanRemove));
         OnPropertyChanged(nameof(CanCopy));
         OnPropertyChanged(nameof(CopyHint));
+        OnPropertyChanged(nameof(CanApplyDefault));
+        OnPropertyChanged(nameof(ApplyDefaultHint));
         OnPropertyChanged(nameof(SelectionSummary));
+        OnPropertyChanged(nameof(AllSelected));
     }
 }

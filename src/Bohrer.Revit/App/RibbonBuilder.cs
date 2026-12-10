@@ -16,7 +16,7 @@ internal sealed class RibbonBuilder
     private const int SmallIconSize = 16;
 
     private readonly UIControlledApplication _application;
-    private readonly List<(PushButton Button, string Icon)> _buttons = new();
+    private readonly List<(RibbonButton Button, string Icon)> _buttons = new();
 
     public RibbonBuilder(UIControlledApplication application) => _application = application;
 
@@ -38,8 +38,13 @@ internal sealed class RibbonBuilder
                 continue;
 
             var panel = _application.CreateRibbonPanel(RibbonLayout.TabName, panelDefinition.Title);
-            foreach (var (type, attribute) in panelCommands)
-                AddButton(panel, assembly, type, attribute, theme);
+            foreach (var (group, members) in Slots(panelCommands))
+            {
+                if (group is null)
+                    AddButton(panel, assembly, members[0].Type, members[0].Attribute, theme);
+                else
+                    AddGroup(panel, assembly, group, members, theme);
+            }
         }
 
         foreach (var orphan in commands.Where(command => RibbonLayout.Panels.All(panel => panel.Id != command.Attribute.PanelId)))
@@ -59,9 +64,68 @@ internal sealed class RibbonBuilder
         }
     }
 
+    /// <summary>
+    /// Posições do painel, na ordem: um comando sozinho ou um botão com seta com os comandos do grupo (na posição do
+    /// primeiro deles).
+    /// </summary>
+    private static List<(ButtonGroupDefinition? Group, List<(Type Type, RibbonCommandAttribute Attribute)> Members)> Slots(
+        IEnumerable<(Type Type, RibbonCommandAttribute Attribute)> commands)
+    {
+        var slots = new List<(ButtonGroupDefinition? Group, List<(Type Type, RibbonCommandAttribute Attribute)> Members)>();
+        foreach (var command in commands)
+        {
+            var group = command.Attribute.Group is { } id ? RibbonLayout.Groups.FirstOrDefault(item => item.Id == id) : null;
+            if (command.Attribute.Group is not null && group is null)
+                Log.Warn($"O comando {command.Type.FullName} aponta para o grupo '{command.Attribute.Group}', que não existe em RibbonLayout.");
+
+            var existing = group is null ? -1 : slots.FindIndex(slot => slot.Group == group);
+            if (existing >= 0)
+                slots[existing].Members.Add(command);
+            else
+                slots.Add((group, new List<(Type Type, RibbonCommandAttribute Attribute)> { command }));
+        }
+
+        return slots;
+    }
+
     private void AddButton(RibbonPanel panel, Assembly assembly, Type type, RibbonCommandAttribute attribute, IconTheme theme)
     {
-        var data = new PushButtonData(type.FullName, attribute.Text, assembly.Location, type.FullName)
+        if (panel.AddItem(ButtonData(assembly, type, attribute, theme, attribute.Text)) is PushButton button)
+            _buttons.Add((button, attribute.Icon));
+    }
+
+    /// <summary>
+    /// Botão com seta, como o 3D View do Revit: mostra o nome e o ícone do grupo; o clique faz o primeiro comando e a
+    /// seta abre a lista com todos.
+    /// </summary>
+    private void AddGroup(RibbonPanel panel, Assembly assembly, ButtonGroupDefinition group,
+        List<(Type Type, RibbonCommandAttribute Attribute)> members, IconTheme theme)
+    {
+        // Botão com seta, com nome e ícone do grupo (como o "3D View" do Revit): a seta abre os comandos. O botão
+        // dividido da API (SplitButton) mostraria sempre o nome do primeiro comando.
+        var data = new PulldownButtonData($"Bohrer.Group.{group.Id}", group.Text)
+        {
+            LargeImage = IconRenderer.Render(group.Icon, LargeIconSize, theme),
+            Image = IconRenderer.Render(group.Icon, SmallIconSize, theme),
+            ToolTip = group.ToolTip,
+        };
+
+        if (panel.AddItem(data) is not PulldownButton pulldown)
+            return;
+
+        foreach (var (type, attribute) in members)
+        {
+            // Na lista, uma linha só por item.
+            if (pulldown.AddPushButton(ButtonData(assembly, type, attribute, theme, attribute.Text.Replace('\n', ' '))) is { } button)
+                _buttons.Add((button, attribute.Icon));
+        }
+
+        _buttons.Add((pulldown, group.Icon));
+    }
+
+    private static PushButtonData ButtonData(Assembly assembly, Type type, RibbonCommandAttribute attribute, IconTheme theme, string text)
+    {
+        var data = new PushButtonData(type.FullName, text, assembly.Location, type.FullName)
         {
             LargeImage = IconRenderer.Render(attribute.Icon, LargeIconSize, theme),
             Image = IconRenderer.Render(attribute.Icon, SmallIconSize, theme),
@@ -73,9 +137,7 @@ internal sealed class RibbonBuilder
             data.LongDescription = attribute.Description;
         if (attribute.Availability is { } availability)
             data.AvailabilityClassName = availability.FullName;
-
-        if (panel.AddItem(data) is PushButton button)
-            _buttons.Add((button, attribute.Icon));
+        return data;
     }
 
     private void CreateTab()

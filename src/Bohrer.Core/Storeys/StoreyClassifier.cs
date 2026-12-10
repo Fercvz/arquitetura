@@ -13,8 +13,9 @@ namespace Bohrer.Core.Storeys;
 /// <item>Sem vínculo, vale o pavimento onde está a base do elemento.</item>
 /// </list>
 /// Somente os níveis marcados como "Pavimento da edificação" definem os pavimentos. Se nenhum estiver marcado,
-/// todos os níveis são usados. Elementos vinculados a níveis auxiliares (ex.: "Forro Térreo") vão para o
-/// pavimento logo abaixo desse nível.
+/// todos os níveis são usados. Um nível marcado até 10 cm acima de outro pavimento é auxiliar dele (ex.: o da escada,
+/// 2,5 cm acima do piso). Elementos vinculados a níveis auxiliares (ex.: "Forro Térreo") vão para o pavimento logo
+/// abaixo desse nível.
 /// </remarks>
 public sealed class StoreyClassifier
 {
@@ -32,14 +33,30 @@ public sealed class StoreyClassifier
 
         _levels = all.GroupBy(level => level.Id).ToDictionary(group => group.Key, group => group.First());
 
+        _options = options ?? new StoreyClassifierOptions();
+
         var storeys = all.Where(level => level.IsStorey).ToList();
         UsingAllLevels = storeys.Count == 0;
         if (UsingAllLevels)
             storeys = all;
 
-        _storeys = storeys.OrderBy(level => level.Elevation).ToArray();
-        _options = options ?? new StoreyClassifierOptions();
+        // Níveis colados num pavimento (até MergeDistance acima dele) são auxiliares desse pavimento, mesmo marcados.
+        var kept = new List<LevelInfo>();
+        var merged = new List<(LevelInfo Level, LevelInfo Storey)>();
+        foreach (var level in storeys.OrderBy(level => level.Elevation))
+        {
+            if (kept.Count > 0 && level.Elevation - kept[^1].Elevation <= _options.MergeDistance + 1e-9)
+                merged.Add((level, kept[^1]));
+            else
+                kept.Add(level);
+        }
+
+        _storeys = kept.ToArray();
+        MergedLevels = merged;
     }
+
+    /// <summary>Níveis marcados como pavimento que ficaram auxiliares de um pavimento logo abaixo (colados nele).</summary>
+    public IReadOnlyList<(LevelInfo Level, LevelInfo Storey)> MergedLevels { get; }
 
     /// <summary>Pavimentos em ordem crescente de elevação.</summary>
     public IReadOnlyList<LevelInfo> Storeys => _storeys;
@@ -53,6 +70,16 @@ public sealed class StoreyClassifier
         var index = Array.FindIndex(_storeys, storey => storey.Id == storeyId);
         return index >= 0 && index + 1 < _storeys.Length ? _storeys[index + 1] : null;
     }
+
+    /// <summary>
+    /// Pavimento ao qual o nível pertence: ele mesmo, se for pavimento; senão, o pavimento logo abaixo (um nível
+    /// auxiliar, como "Forro Térreo", é do pavimento de baixo). Nulo para um nível desconhecido.
+    /// </summary>
+    public LevelInfo? StoreyOfLevel(long levelId) =>
+        _levels.TryGetValue(levelId, out var level) ? StoreyAt(level.Elevation) : null;
+
+    /// <summary>Todos os níveis do modelo.</summary>
+    public IEnumerable<LevelInfo> Levels => _levels.Values;
 
     public StoreyAssignment Classify(ElementInfo element)
     {

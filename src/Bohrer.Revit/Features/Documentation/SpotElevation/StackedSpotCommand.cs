@@ -2,7 +2,6 @@ using System.Globalization;
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using Autodesk.Revit.UI.Selection;
 using Bohrer.Core.Documentation;
 using Bohrer.Core.Storeys;
 using Bohrer.Revit.App;
@@ -11,6 +10,7 @@ using Bohrer.Revit.Infrastructure;
 using Bohrer.Revit.Infrastructure.Logging;
 using Bohrer.Revit.Infrastructure.RevitUi;
 using Bohrer.Revit.Infrastructure.Settings;
+using Bohrer.Revit.Infrastructure.Storage;
 using Bohrer.Revit.Shared.Icons;
 
 namespace Bohrer.Revit.Features.Documentation.SpotElevation;
@@ -19,10 +19,12 @@ namespace Bohrer.Revit.Features.Documentation.SpotElevation;
 [RibbonCommand(PanelIds.Documentation, "Cota de\nNível", IconKeys.SpotElevation,
     Order = 10,
     ToolTip = "Cota de nível com NA (topo do revestimento) e NO (base do contrapiso), onde os dois pisos estão modelados um sobre o outro.",
-    Description = "Clique no piso e depois onde vai o texto. O Bohrer acha o revestimento e o contrapiso empilhados no ponto " +
-                  "(pelo nome do tipo: CONTRAPISO; REVESTIMENTO, ACABAMENTO ou PISO) e coloca duas cotas de nível do Revit, " +
-                  "uma sobre a outra: NA no topo do revestimento e NO na base do contrapiso. Os valores se atualizam com o modelo.\n\n" +
-                  "Continue clicando em outros pisos; Esc termina. Onde há um piso só, avisa e não cria nada.",
+    Description = "Abre a cota de nível do próprio Revit, com a prévia de sempre: clique no piso, no cotovelo da chamada e no fim " +
+                  "do ombro. Coloque quantas quiser; ao terminar (Esc), o Bohrer troca cada uma pela dupla NA/NO no mesmo lugar: " +
+                  "acha o revestimento e o contrapiso empilhados no ponto (pelo nome do tipo, em Configurações › Cota de nível) " +
+                  "e coloca duas cotas de nível do Revit, uma sobre a outra: NA no topo do revestimento e NO na base do " +
+                  "contrapiso. Os valores se atualizam com o modelo.\n\n" +
+                  "Onde há um piso só, a cota é retirada e o Bohrer avisa.",
     Availability = typeof(FloorPlanAvailability))]
 public sealed class StackedSpotCommand : BohrerCommand
 {
@@ -43,81 +45,67 @@ public sealed class StackedSpotCommand : BohrerCommand
     private const double SymbolToTextPaper = 0.003 / 0.3048;
     private const double LeaderClearPaper = 0.0015 / 0.3048;
 
+    /// <summary>3º clique a menos disso (no papel) do cotovelo não decide o lado: o ombro vai para fora da chamada.</summary>
+    private const double MinClickedPaper = 0.001 / 0.3048;
+
     protected override Result Run(CommandContext context)
     {
-        var uiDocument = context.UiDocument;
         var document = context.Document;
         if (document.IsReadOnly)
             throw new UserMessageException("O arquivo está aberto somente para leitura.");
         if (context.ActiveView is not ViewPlan { IsTemplate: false } view || view.GenLevel is null)
             throw new UserMessageException("Abra uma planta de piso para colocar a cota de nível.");
 
-        var settings = SettingsStore.Load().SpotElevation;
-        var rules = new FloorStackRules(settings.ScreedKeywords, settings.FinishKeywords, LengthUnits.FromCentimeters(settings.MaxGapCm));
         EnsureWorkPlane(document, view);
 
-        var created = 0;
-        while (true)
-        {
-            Reference picked;
-            try
-            {
-                picked = uiDocument.Selection.PickObject(ObjectType.Face, new FloorFilter(), "Cota NA/NO: clique no piso (Esc termina)");
-            }
-            catch (Autodesk.Revit.Exceptions.OperationCanceledException)
-            {
-                break;
-            }
+        // A ferramenta nativa mostra a prévia enquanto se clica; o Bohrer troca as cotas por NA/NO ao terminar.
+        NativeSpotSession.Start(context.Application, document, view);
+        return Result.Succeeded;
+    }
 
-            if (document.GetElement(picked) is not Floor floor || picked.GlobalPoint is not { } clicked)
-                continue;
+    /// <summary>Palavras e folga: as do modelo (Configurações › Cota de nível) ou, sem elas, as do usuário.</summary>
+    internal static SpotElevationSettings SettingsFor(Document document) =>
+        ModelSettingsStorage.Load(document).SpotElevation ?? SettingsStore.Load().SpotElevation;
 
-            var hits = FloorProbe.At(document, view, clicked);
-            if (hits.All(hit => hit.Floor.Id != floor.Id) && FloorProbe.Measure(floor, clicked) is { } own)
-                hits.Add(own);
+    internal static FloorStackRules RulesFor(SpotElevationSettings settings) =>
+        new(settings.ScreedKeywords, settings.FinishKeywords, LengthUnits.FromCentimeters(settings.MaxGapCm));
 
-            var stack = FloorStack.Find(hits.Select(hit => hit.Slice).ToList(), floor.Id.Value, rules);
-            if (!stack.Found)
-            {
-                Warn(stack, settings, view.GenLevel.ProjectElevation);
-                continue;
-            }
+    /// <summary>
+    /// Acha o revestimento e o contrapiso no ponto do piso clicado e coloca a dupla NA/NO. Exige transação aberta.
+    /// Devolve o motivo quando não dá (e não cria nada).
+    /// </summary>
+    internal static string? PlaceAt(Document document, ViewPlan view, Floor floor, XYZ point, XYZ bendPoint, XYZ shoulderPoint,
+        SpotElevationSettings settings)
+    {
+        var hits = FloorProbe.At(document, view, point);
+        if (hits.All(hit => hit.Floor.Id != floor.Id) && FloorProbe.Measure(floor, point) is { } own)
+            hits.Add(own);
 
-            var finish = hits.First(hit => hit.Slice.Id == stack.Finish!.Id);
-            var screed = hits.First(hit => hit.Slice.Id == stack.Screed!.Id);
+        var stack = FloorStack.Find(hits.Select(hit => hit.Slice).ToList(), floor.Id.Value, RulesFor(settings));
+        if (!stack.Found)
+            return Problem(stack, settings, view.GenLevel?.ProjectElevation ?? 0);
 
-            XYZ textPoint;
-            try
-            {
-                textPoint = uiDocument.Selection.PickPoint("Cota NA/NO: clique onde fica o texto (Esc volta)");
-            }
-            catch (Autodesk.Revit.Exceptions.OperationCanceledException)
-            {
-                continue;
-            }
-
-            using var transaction = new Transaction(document, "Bohrer: Cota de nível NA/NO");
-            transaction.Start();
-            Place(document, view, finish, screed, textPoint, settings);
-            if (transaction.Commit() == TransactionStatus.Committed)
-                created++;
-        }
-
-        Log.Info($"Cota de nível: {created} cotas NA/NO criadas na vista {view.Name}.");
-        return created > 0 ? Result.Succeeded : Result.Cancelled;
+        var finish = hits.First(hit => hit.Slice.Id == stack.Finish!.Id);
+        var screed = hits.First(hit => hit.Slice.Id == stack.Screed!.Id);
+        Place(document, view, finish, screed, bendPoint, shoulderPoint, settings);
+        return null;
     }
 
     /// <summary>
     /// Duas cotas de nível do Revit com a mesma chamada: a de cima (NA) no topo do revestimento e a de baixo (NO)
-    /// apoiada no contrapiso, mostrando a base dele, com o texto espelhado para baixo da linha.
+    /// apoiada no contrapiso, mostrando a base dele, com o texto espelhado para baixo da linha. O ombro vai do cotovelo
+    /// até o 3º clique (só a distância na horizontal da vista conta), mas nunca fica menor que o texto.
     /// </summary>
-    private static void Place(Document document, ViewPlan view, FloorHit finish, FloorHit screed, XYZ textPoint, SpotElevationSettings settings)
+    private static void Place(Document document, ViewPlan view, FloorHit finish, FloorHit screed, XYZ bendPoint, XYZ shoulderPoint,
+        SpotElevationSettings settings)
     {
         var right = view.RightDirection;
         var up = view.UpDirection;
         var origin = finish.TopPoint;
-        var bend = new XYZ(textPoint.X, textPoint.Y, origin.Z);
-        var side = (bend - origin).DotProduct(right) >= 0 ? 1 : -1;
+        var bend = new XYZ(bendPoint.X, bendPoint.Y, origin.Z);
+        var along = (shoulderPoint - bend).DotProduct(right);
+        var clicked = Math.Abs(along) / view.Scale;
+        var side = clicked >= MinClickedPaper ? Math.Sign(along) : (bend - origin).DotProduct(right) >= 0 ? 1 : -1;
         var lowerOrigin = screed.TopPoint;
         var lowerShift = new XYZ(0, 0, lowerOrigin.Z - origin.Z);
 
@@ -136,15 +124,19 @@ public sealed class StackedSpotCommand : BohrerCommand
             return (upper, lower, type);
         }
 
-        // O valor mostrado só existe depois de criar: cria com o ombro mínimo, mede o texto e, se não couber, refaz
+        // O valor mostrado só existe depois de criar: cria com o ombro clicado, mede o texto e, se não couber, refaz
         // as duas cotas com o ombro do tamanho do texto.
-        var (upper, lower, type) = Create(ShoulderPaper);
+        var first = Math.Max(clicked, ShoulderPaper);
+        var (upper, lower, type) = Create(first);
         var shoulder = Shoulder(document, type, upper, lower);
-        if (shoulder > ShoulderPaper + 1e-9)
+        if (shoulder > first + 1e-9)
         {
             document.Delete(new List<ElementId> { upper.Id, lower.Id });
             (upper, lower, type) = Create(shoulder);
         }
+
+        Log.Info($"Cota: ombro clicado com {clicked * 304.8:0.#} mm, usado {Math.Max(first, shoulder) * 304.8:0.#} mm " +
+                 $"(mínimo para o texto {shoulder * 304.8:0.#} mm), para a {(side > 0 ? "direita" : "esquerda")}.");
 
         MirrorTextBelow(lower, bend + lowerShift, up, TextHeight(type) * view.Scale);
 
@@ -193,7 +185,7 @@ public sealed class StackedSpotCommand : BohrerCommand
         var shoulder = Math.Max(ShoulderPaper, SymbolToTextPaper + width + LeaderClearPaper);
         Log.Info($"Cota: textos \"{upperText}\" e \"{lowerText}\" com {width * 304.8:0.#} mm no papel " +
                  $"(fonte {type?.get_Parameter(BuiltInParameter.TEXT_FONT)?.AsString() ?? "?"}, {TextHeight(type) * 304.8:0.##} mm); " +
-                 $"ombro de {shoulder * 304.8:0.#} mm.");
+                 $"ombro mínimo de {shoulder * 304.8:0.#} mm.");
         return shoulder;
     }
 
@@ -272,42 +264,29 @@ public sealed class StackedSpotCommand : BohrerCommand
         transaction.Commit();
     }
 
-    private static void Warn(FloorStackResult stack, SpotElevationSettings settings, double levelZ)
+    /// <summary>Por que não dá para pôr a cota NA/NO no ponto, com os pisos achados (para o aviso).</summary>
+    private static string Problem(FloorStackResult stack, SpotElevationSettings settings, double levelZ)
     {
         var floors = stack.Stack
             .OrderByDescending(slice => slice.Top)
-            .Select(slice => $"{slice.TypeName}: de {Signed(slice.Bottom - levelZ)} a {Signed(slice.Top - levelZ)} cm do nível")
+            .Select(slice => $"{slice.TypeName} (de {Signed(slice.Bottom - levelZ)} a {Signed(slice.Top - levelZ)} cm do nível)")
             .ToList();
-        var where = $"Palavras ajustáveis em {BohrerPaths.SettingsFile} (SpotElevation).";
 
-        var (title, message) = stack.Problem switch
+        var reason = stack.Problem switch
         {
-            FloorStackProblem.SingleFloor => (
-                "Só um piso aqui",
-                "No ponto clicado não há dois pisos encostados um sobre o outro. Nada foi criado.\n" +
-                "Se o contrapiso existe, ele pode estar oculto nesta vista."),
-            FloorStackProblem.NoScreed => (
-                "Nenhum contrapiso aqui",
-                $"Nenhum piso do ponto tem no tipo as palavras do contrapiso ({string.Join(", ", settings.ScreedKeywords)}). Nada foi criado."),
-            _ => (
-                "Nenhum revestimento sobre o contrapiso",
-                $"Nenhum piso em cima do contrapiso tem no tipo as palavras do revestimento ({string.Join(", ", settings.FinishKeywords)}). Nada foi criado."),
+            FloorStackProblem.SingleFloor =>
+                "não há dois pisos encostados um sobre o outro (se o contrapiso existe, ele pode estar oculto na vista)",
+            FloorStackProblem.NoScreed =>
+                $"nenhum piso tem no tipo as palavras do contrapiso ({string.Join(", ", settings.ScreedKeywords)})",
+            _ =>
+                $"nenhum piso em cima do contrapiso tem no tipo as palavras do revestimento ({string.Join(", ", settings.FinishKeywords)})",
         };
 
         Log.Info($"Cota de nível não criada ({stack.Problem}): {string.Join("; ", floors)}");
-        floors.Add(where);
-        Dialogs.Warning(title, message, floors);
+        return floors.Count == 0 ? reason : $"{reason}. Pisos no ponto: {string.Join("; ", floors)}";
     }
 
     private static string Cm(double? feet) => feet is { } value ? (value * 30.48).ToString("0.##", PtBr) : "?";
 
     private static string Signed(double feet) => (feet * 30.48).ToString("+0.#;-0.#;0", PtBr);
-
-    /// <summary>Só pisos do próprio modelo (não de vínculos).</summary>
-    private sealed class FloorFilter : ISelectionFilter
-    {
-        public bool AllowElement(Element element) => element is Floor;
-
-        public bool AllowReference(Reference reference, XYZ position) => true;
-    }
 }

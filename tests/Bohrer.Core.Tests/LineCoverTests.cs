@@ -77,4 +77,40 @@ public class LineCoverTests
 
         Assert.Equal(new[] { -1, 1 }, pieces.Select(piece => piece.Span));
     }
+
+    // Canto em L sob um trecho de 13 cm: a ponta de um drywall (0 a 9,5) e a face do outro (4,75 a 13).
+    [Fact]
+    public void Ponta_de_parede_e_face_da_outra_cobrem_o_canto()
+    {
+        var pieces = Split(0.13, new LineSpan(0, 0.095, 100), new LineSpan(0.0475, 0.13, 0.0475));
+
+        Assert.DoesNotContain(pieces, piece => piece.Span < 0);
+    }
+
+    // O mesmo canto com a ponta começando um fio depois do início da linha: o fio sem parede não engole a linha.
+    [Fact]
+    public void Fio_sem_parede_no_comeco_nao_engole_a_linha()
+    {
+        var pieces = Split(0.13, new LineSpan(0.0001, 0.095, 100), new LineSpan(0.0475, 0.13, 0.0475));
+
+        Assert.DoesNotContain(pieces, piece => piece.Span < 0);
+    }
+
+    [Fact]
+    public void Linha_curta_sem_parede_continua_sem_dono()
+    {
+        var piece = Assert.Single(Split(0.03, new LineSpan(0.5, 1, 0)));
+
+        Assert.Equal(-1, piece.Span);
+    }
+
+    // Ponta de 4 cm de uma parede entre um vão largo e outra parede: fica com a parede, não com o vão.
+    [Fact]
+    public void Ponta_curta_entre_vao_e_parede_fica_com_a_parede()
+    {
+        var pieces = Split(3, new LineSpan(1.5, 1.54, 100), new LineSpan(1.54, 3, 0));
+
+        Assert.Equal(new[] { -1, 1 }, pieces.Select(piece => piece.Span));
+        Assert.Equal(1.5, pieces[1].Start, 6);
+    }
 }

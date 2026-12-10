@@ -118,15 +118,17 @@ public static class IconLibrary
     }
 
     /// <summary>Três lajes, duas destacadas (vários pavimentos numa vista), e um "+".</summary>
+    /// <summary>Lajes empilhadas no centro do ícone, com o "+" no canto de cima.</summary>
     private static void DrawCreateViews(IconCanvas c)
     {
-        Point[] Slab(double y) => new[] { c.P(2.5, y + 6), c.P(16.5, y + 6), c.P(22.5, y), c.P(8.5, y) };
+        // As lajes (o desenho principal) ficam centradas em x = 16; o "+" ocupa o canto livre acima da de cima.
+        Point[] Slab(double y) => new[] { c.P(6, y + 6), c.P(20, y + 6), c.P(26, y), c.P(12, y) };
 
         c.Polygon(null, c.Palette.Muted, Slab(24));
         c.Polygon(c.Palette.AccentFill, c.Palette.Accent, Slab(16.5));
-        c.Polygon(c.Palette.AccentFill, c.Palette.Accent, Slab(9));
-        c.Polyline(c.Palette.Stroke, false, c.P(26, 1.5), c.P(26, 10.5));
-        c.Polyline(c.Palette.Stroke, false, c.P(21.5, 6), c.P(30.5, 6));
+        c.Polygon(c.Palette.AccentFill, c.Palette.Accent, Slab(9.5));
+        c.Polyline(c.Palette.Stroke, false, c.P(27, 1), c.P(27, 8));
+        c.Polyline(c.Palette.Stroke, false, c.P(23.5, 4.5), c.P(30.5, 4.5));
     }
 
     /// <summary>Três lajes empilhadas, com a do meio destacada.</summary>

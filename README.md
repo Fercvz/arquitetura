@@ -5,17 +5,21 @@ Plugin com a aba **Bohrer** na faixa de opções do Revit.
 | Painel | Botão | O que faz |
 |---|---|---|
 | Visualização | **Criar Vistas** | Cria uma ou várias vistas 3D isométricas (nome começando em "3D-IFC-"), cada uma só com os pavimentos marcados e a Design Option escolhida, com modelo de vista opcional. |
-| Visualização | **Isolar Pavimento** | Na vista 3D ativa, deixa visível só o pavimento escolhido e o que está entre ele e o pavimento de cima. |
-| Visualização | **Isolar em Lote** | Tabela com as vistas 3D, o pavimento de cada uma e o pavimento isolado hoje. Isola ou restaura várias vistas de uma vez (um Ctrl+Z desfaz tudo). |
-| Visualização | **Restaurar Vista** | Mostra de novo só o que o Isolar Pavimento ocultou (o que foi ocultado à mão continua oculto). |
+| Visualização | **Isolar › Isolar Pavimento** | Na vista 3D ativa, deixa visível só o pavimento escolhido e o que está entre ele e o pavimento de cima. Põe na vista um filtro que já oculta o que for modelado depois em outro pavimento. |
+| Visualização | **Isolar › Isolar em Lote** | Tabela com as vistas 3D, o pavimento de cada uma e o pavimento isolado hoje. Isola ou restaura várias vistas de uma vez (um Ctrl+Z desfaz tudo). |
+| Visualização | **Restaurar Vista** | Mostra de novo só o que o Isolar Pavimento ocultou e tira o filtro dele (o que foi ocultado à mão continua oculto). |
 | Visualização | **Relatório da Vista** | Gera uma planilha (CSV) com cada elemento visível na vista 3D ativa, o nível, as cotas, o pavimento calculado e a regra usada. Serve para entender por que algo continua visível. |
-| Visualização | **Ocultar Vínculos** | Oculta na vista ativa todos os vínculos Revit e IFC. |
-| Visualização | **Mostrar Vínculos** | Mostra na vista ativa todos os vínculos Revit e IFC ocultos. |
+| Visualização | **Vínculos › Ocultar Vínculos** | Oculta na vista ativa todos os vínculos Revit e IFC. |
+| Visualização | **Vínculos › Mostrar Vínculos** | Mostra na vista ativa todos os vínculos Revit e IFC ocultos. |
 | Verificação | **Parâmetro** | Para cada parâmetro escolhido (padrão: PL-MATERIAL, PL-MATERIAL_02, PL-SETOR, PL-APARTAMENTO), cria a vista "3D-IFC-SEM &lt;parâmetro&gt;" só com os elementos em que ele está vazio, nas categorias marcadas em Configurações. |
 | Detalhamento | **Camadas de Acabamento** | Tabela de ambientes: escolha os tipos de reboco, pintura e rodapé de cada um, e o Bohrer cria as camadas coladas nas paredes e pilares. |
-| Documentação | **Cota de Nível** | Em planta, onde o revestimento está sobre o contrapiso: duas cotas de nível do Revit, uma sobre a outra, com NA (topo do revestimento) e NO (base do contrapiso). Os valores se atualizam com o modelo. |
-| Bohrer | **Configurações** | Ajustes dos botões, gravados no modelo. Aba Parâmetro: matriz parâmetro × categoria com as categorias conferidas de cada parâmetro. |
-| Bohrer | **Sobre** | Versão e atalhos para as pastas de logs e configurações. |
+| Documentação | **Cota de Nível** | Em planta, onde o revestimento está sobre o contrapiso: abre a cota de nível do próprio Revit (com a prévia de sempre) e troca cada cota colocada por duas, uma sobre a outra, com NA (topo do revestimento) e NO (base do contrapiso). Os valores se atualizam com o modelo. |
+| Bohrer | **Configurações** | Ajustes dos botões, gravados no modelo. Aba Parâmetro: matriz parâmetro × categoria com as categorias conferidas de cada parâmetro. Aba Camadas: o acabamento padrão e o que cada tipo de parede recebe. Aba Cota de nível: as palavras que reconhecem o contrapiso e o revestimento. |
+| Bohrer | **Sobre** | Versão, autor (Fernando Zanoni) e atalhos para as pastas de logs e configurações. |
+
+**Isolar** e **Vínculos** são botões com seta, como o "3D View" do Revit: clique e escolha o comando na lista.
+Comandos da mesma família ficam juntos num botão assim, para a aba não crescer a cada função nova (o grupo de um comando
+é o `Group` do `RibbonCommand`; os grupos ficam em `RibbonLayout.Groups`).
 
 ## Isolar Pavimento: como decide o que fica visível
 
@@ -32,7 +36,8 @@ Detalhes:
 
 - Só contam como pavimento os níveis marcados como **Pavimento da edificação** (o mesmo critério do exportador IFC).
   Se nenhum estiver marcado, todos os níveis são usados. Elementos de níveis auxiliares (ex.: "Forro Térreo")
-  vão para o pavimento logo abaixo desse nível.
+  vão para o pavimento logo abaixo desse nível. Um nível marcado que fica até 10 cm acima de outro pavimento (ex.:
+  "AUX-ESCADA", 2,5 cm acima do 2º pavimento) também é auxiliar dele: a escada desenhada nele fica com o 2º.
 - **Tolerância no topo** (padrão 10 cm, ajustável na janela): para contar como "entre os pavimentos", o elemento
   precisa terminar pelo menos essa distância abaixo do pavimento de cima.
 - **Pisos, Vigas, Fundações e Telhados** seguem só o vínculo (a regra de posição não vale para eles).
@@ -42,7 +47,25 @@ Detalhes:
   junto com o elemento principal.
 - A ocultação é permanente ("Ocultar na vista"), então sai no IFC exportado com "somente elementos visíveis na vista".
   O que o Bohrer ocultou fica registrado dentro do .rvt, na própria vista.
-- Elementos modelados depois de aplicar ficam visíveis: rode o Isolar Pavimento de novo antes de exportar.
+- **Filtro do Isolar:** a vista também recebe um filtro de vista do Revit (nome começando em "Bohrer Isolar - ") que
+  oculta o que está vinculado ao nível de outro pavimento. Assim, o que for modelado depois em outro pavimento já
+  nasce oculto, sem rodar o Isolar de novo. O filtro vai por nível, não pela regra de posição: o que for modelado
+  depois no próprio pavimento mas vinculado ao nível de outro (ex.: parede com a base no nível de baixo) também fica
+  oculto. Exceção: família ou tubo vinculado ao nível do pavimento de cima e pendurado pelo menos a tolerância do topo
+  abaixo dele (cantoneira de forro, luminária, tubo sob a laje) continua visível, como na regra de posição. Os
+  elementos que já existem e que o filtro oculta mesmo sendo do pavimento vão para o log.
+- O Revit não tem um parâmetro de nível comum a todas as categorias, e não aceita num filtro só regras de parâmetros
+  diferentes. Por isso são alguns filtros por pavimento, um por parâmetro: "Bohrer Isolar - 23º PAV. TIPO - Paredes"
+  (Restrição da base), "... - Nível" (pisos, forros, portas, janelas), "... - Nível e elevação" (mobiliário, louças,
+  luminárias, equipamentos, modelos genéricos, conexões de tubo...), "... - Vigas", "... - Pilares estruturais",
+  "... - Escadas", "... - Guarda-corpos" e "... - Telhados". Filtros que nenhuma vista usa mais são apagados.
+- **O que o filtro não pega** (o Revit não deixa filtrar pelo nível): tubos, dutos, eletrodutos e eletrocalhas (só
+  têm elevação), pilares arquitetônicos, molduras de parede (rodapé), painéis e montantes de cortina, e famílias sem
+  nível (hospedadas em parede ou bancada, aninhadas). Esses, se modelados depois em outro pavimento, aparecem: rode o
+  Isolar de novo antes de exportar. O log mostra quanto do que foi ocultado o filtro cobre e o que ficou de fora.
+- **Camadas de Acabamento** já cuidam do que criam: as camadas e rodapés novos de um pavimento são ocultados nas
+  vistas isoladas dos outros pavimentos (e entram no registro delas, para o Restaurar Vista).
+- Vista com modelo de vista que controla os filtros: o filtro não é aplicado (aviso no resumo).
 - Vínculos não são alterados por esta função (use Ocultar/Mostrar Vínculos, no painel Visualização).
 - Se o nome da vista não começa com "3D-IFC-", o Bohrer pergunta antes de isolar.
 
@@ -122,23 +145,58 @@ pelos testes em [`tests/Bohrer.Core.Tests`](tests/Bohrer.Core.Tests).
 
 ## Camadas de Acabamento (Detalhamento)
 
-A tabela lista os ambientes (Rooms) do modelo, com filtro por nível e busca. Em cada linha, escolha:
+A tabela lista os ambientes (Rooms) do modelo, com filtro por pavimento e busca. O pavimento segue a regra do Isolar
+Pavimento: um ambiente de nível auxiliar (ex.: a escada no "AUX-ESCADA", 2,5 cm acima do 2º) aparece no pavimento de
+baixo, e a coluna Pavimento mostra os dois nomes. Em cada linha, escolha:
 
-- **Reboco** e **Pintura**: tipos de parede básica com até 5 cm (os tipos do modelo);
+- **Reboco** e **Pintura**: tipos de parede básica com até 5 cm (os tipos do modelo). Um tipo fino que tem o mesmo
+  nome de um tipo mais grosso (ex.: "ENCHIMENTO - 2cm" e "ENCHIMENTO - 10cm", "DRYWALL - 2.5cm" e "DRYWALL - 9.5cm")
+  é parede, não camada: recebe pintura e não deixa o ambiente como "Acabamento manual";
 - **Alt. reboco / Alt. pintura**: altura em cm a partir do topo do piso; vazio = acompanha a parede;
 - **Até o forro**: a pintura para na face de baixo do forro, quando o ambiente tem forro;
 - **Rodapé**: tipo de moldura de parede (Wall Sweep).
 
 Clicar no título de uma coluna ordena a tabela por ela; o funil ao lado do título abre a lista de valores da coluna
-para filtrar, como no Excel (o funil fica azul enquanto filtra; **Limpar filtro** volta a mostrar tudo). **Marcar**
-marca só as linhas que aparecem.
+para filtrar, como no Excel (o funil fica azul enquanto filtra; **Limpar filtro** volta a mostrar tudo). A caixa no
+título da primeira coluna marca todas as linhas que aparecem; com todas marcadas, desmarca. Com umas marcadas e outras
+não, ela mostra um quadradinho cheio, e o clique marca todas.
+
+Com Design Options no modelo aparece o filtro **Opção**, ao lado do Nível: "Main Model" mostra só os ambientes do Main;
+uma opção mostra os ambientes dela e os do Main. Ele só filtra a lista. As camadas nascem na opção ativa no Revit (a
+linha embaixo da tabela diz qual), porque a API do Revit não deixa um add-in trocar a opção ativa nem criar elementos
+em outra opção.
 
 Escolher um tipo marca a linha. **Copiar para as marcadas** repete as escolhas da linha selecionada (a última em que
 você clicou fora da caixa de marcar) nas outras linhas marcadas; a dica do botão diz de qual linha e para quantas. As
 escolhas ficam lembradas pelo nome do ambiente (SALA, DORM. 1...) para os outros pavimentos.
 
+**Aplicar padrão** põe nas linhas marcadas o acabamento padrão do modelo (reboco, pintura, rodapé, alturas e "até o
+forro"), substituindo o que estava nelas. O padrão se escolhe em **Configurações › Camadas**; sem padrão gravado o
+botão fica desligado, e a dica dele mostra o padrão.
+
+### Configurações › Camadas
+
+Gravado no modelo, vale para todos que abrem o arquivo:
+
+- **Padrão de camadas:** uma linha por camada, com os tipos e alturas que o botão Aplicar padrão põe nas linhas
+  marcadas. **REBOCO:** tipo, altura e **Parede inteira**. **PINTURA:** tipo, altura, **Parede inteira** e **Até o
+  forro**. **RODAPÉ:** tipo. Parede inteira marcada: a camada sobe até o topo da parede (a altura fica vazia e
+  desligada). Desmarcada: informe a altura, senão Salvar fica desligado.
+- **O que cada parede recebe:** tabela com os tipos de parede do modelo (os de acabamento ficam de fora), com
+  colunas **Reboco**, **Pintura** e **Rodapé**. Desmarque o que o tipo não recebe: a alvenaria que só leva reboco (a
+  pintura fica para depois), o drywall que não leva reboco. A caixa no título de Reboco, Pintura e Rodapé marca ou
+  desmarca a coluna nos tipos que aparecem (quadradinho cheio: misto); o funil de cada coluna filtra, como na janela
+  das camadas. Por padrão tudo vem marcado, menos o reboco nos tipos com "DRYWALL" no nome. "Só tipos com paredes no
+  modelo" esconde os tipos sem paredes.
+- O rodapé vai na camada de fora: a pintura ou, onde o tipo não recebe pintura, o reboco. Um tipo sem reboco nem
+  pintura não ganha rodapé.
+
 Como as camadas são criadas:
 
+- **Só o que aparece na vista ativa:** paredes e pilares ocultos na vista onde o comando é aberto (ocultar elemento,
+  filtro, categoria, Design Option) não recebem camada. Abra o comando na vista 3D isolada do pavimento (ou na planta
+  dele). Numa folha, tabela ou vista de desenho valem todas as paredes. O resumo diz qual vista valeu e quantos
+  trechos ficaram sem camada por parede oculta.
 - Reboco colado na face da parede ou pilar, pintura colada no reboco e rodapé na base da pintura.
 - Nascem no topo do piso do ambiente (contrapiso), mesmo que a parede desça até a laje.
 - **Uma camada por face:** trechos em linha, na mesma face e com as mesmas alturas, viram uma parede só, mesmo passando
@@ -146,7 +204,10 @@ Como as camadas são criadas:
   da camada a separa em duas. Faces com degrau de até 1 cm contam como a mesma face (a camada fica na que avança mais
   para dentro do ambiente).
 - **Cantos:** as camadas do mesmo tipo se encontram a 90° (uma para na face da outra, sem vazio) e o rodapé dobra o
-  canto junto. Onde a parede vizinha não tem aquela camada (drywall sem reboco), a camada vai até a face dela.
+  canto junto. Onde a parede vizinha não tem aquela camada (drywall sem reboco), a camada vai até a face dela. Onde o
+  Revit uniria a camada a uma parede do projeto (uma sanca no canto, por exemplo), as duas camadas ficam soltas e
+  encostadas: o rodapé fecha o canto a topo, sem meia-esquadria, e a parede do projeto não é mexida. A mensagem do
+  Revit "Can't keep elements joined" não aparece mais: os elementos são desunidos sem perguntar (fica no log).
 - **Rodapé:** contínuo ao longo da face e interrompido nas portas, na borda do alizar. O Bohrer liga "Cortado por
   inserções" no tipo de rodapé quando precisa (e avisa).
 - **Viga:** parede que para embaixo de uma viga (paralela, até 5 cm do topo) não limita a camada: reboco e pintura
@@ -154,8 +215,8 @@ Como as camadas são criadas:
 - **Sanca ou fechamento na frente da face:** uma parede que não chega ao piso (sanca de drywall acima dos armários,
   por exemplo) não entra no contorno do ambiente. A camada não passa por dentro dela: para embaixo e segue na face
   dela.
-- Paredes com "DRYWALL" no tipo (palavra ajustável em Configurações) recebem só pintura. Uma ponta de drywall de até
-  15 cm em linha entre paredes rebocadas recebe reboco também, para a camada seguir contínua.
+- O que cada tipo de parede recebe vem de Configurações › Camadas (padrão: drywall só pintura e rodapé). Uma ponta
+  sem reboco de até 15 cm em linha entre paredes rebocadas recebe reboco também, para a camada seguir contínua.
 - São paredes (categoria Wall, exportam como IfcWall) e não delimitam ambientes.
 - Recebem PL-SETOR, PL-APARTAMENTO e PL-AMBIENTE do ambiente (sem PL-AMBIENTE, vale o nome do ambiente).
 - Rodar de novo substitui só as camadas que o Bohrer criou; **Remover camadas** apaga essas camadas.
@@ -166,11 +227,35 @@ Como as camadas são criadas:
   Situação: "Do Main: cria na opção ativa"). Paredes do Main no contorno de um ambiente da opção também recebem a
   camada, na opção do ambiente. Ambientes de outras opções ficam de fora, com a opção deles na coluna Situação: ative a
   opção e rode de novo.
+- **Onde as camadas de uma opção aparecem:** as camadas criadas na OPC02 ou na OPC03 (opções secundárias) não
+  aparecem numa vista com Design Options em "Automatic", que mostra o Main Model e a opção primária. Para vê-las, na
+  vista: V/G › Design Options › escolha a opção no conjunto (ou deixe a opção ativa enquanto trabalha).
 - **Linhas de separação de ambientes:** se o contorno é uma linha de separação desenhada sobre uma parede (no eixo ou
-  dentro da espessura, até 2 cm fora da face), a camada vai na face da parede. Uma linha que passa por várias paredes
-  é dividida, uma camada por parede; frestas de até 5 cm entre elas não viram buraco. Onde não há parede embaixo, não
-  há camada, salvo a ponta de uma parede que chega na face (até 30 cm, com as faces dos dois lados alinhadas e uma
-  parede ou pilar logo atrás): a camada passa reto por cima dela. Sem nada atrás é um vão e fica sem camada.
+  dentro da espessura, até 2 cm fora da face; numa segunda procura, até 5 cm, como a linha de um corredor que passa a
+  4 cm do drywall), a camada vai na face da parede. Conta a geometria da parede com as
+  uniões, que podem passar do eixo (ex.: drywall de 12 cm em linha com um de 21 cm). A ponta de uma parede que chega
+  de frente na linha também conta: no canto em L de dois drywalls, a ponta de um fica em linha com a face do outro e
+  a camada segue contínua pelas duas; a camada da ponta fica só na espessura da parede (não passa da quina). Uma linha
+  que passa por várias paredes é dividida, uma camada por parede;
+  frestas de até 5 cm entre elas não viram buraco, e um pedacinho de até 5 cm vai para o trecho vizinho (no canto de
+  uma porta, os 13 cm entre a ponta de um drywall e a face do outro recebem camada). Onde não há parede embaixo, não há camada, salvo a ponta de uma
+  parede que chega na face (até 30 cm, com as faces dos dois lados alinhadas e uma parede ou pilar logo atrás): a
+  camada passa reto por cima dela. Sem nada atrás é um vão e fica sem camada. Um trecho do contorno que o Revit
+  devolve sem elemento (o pedacinho de face no canto de uma caixa, onde a linha encosta na parede) também procura a
+  parede embaixo.
+- **Parede que nasce dentro do ambiente:** uma parede que sai a 90° de outra e termina solta dentro do ambiente (a
+  divisória entre o vaso e o box, num banheiro desenhado com linhas de separação) fica fora do contorno do Revit. O
+  Bohrer a põe no contorno: a camada da parede do fundo para onde ela começa e contorna as duas faces e a ponta.
+- **Revestimento colado na face:** uma parede paralela colada na face do contorno (até 2 cm), do piso a pelo menos
+  2,10 m (um drywall na frente da alvenaria), passa a ser a face do ambiente. A camada vai na face dela, e as camadas
+  das paredes dos lados param nela em vez de seguir por trás. Se ela não cobre a face inteira, as pontas dela também
+  recebem camada. Mais baixa, é sanca ou bancada: a camada é recortada nela.
+- **Quina entre ambientes:** numa quina (canto para fora) com uma face em cada ambiente, como a caixa de um shaft com a
+  porta para a varanda e o lado para o corredor, cada ambiente leva a camada até a quina. Depois de criar todos, as duas
+  camadas do mesmo tipo avançam até se encontrar (até 10 cm) e se unem; o rodapé dobra junto.
+- **Ponta de parede fora dos ambientes:** a face da ponta de uma parede que não fica em nenhum ambiente (entre duas
+  linhas de separação) recebe a camada que os dois lados têm (reboco por baixo, pintura por cima, e o rodapé se os
+  lados têm), unida às camadas dos lados.
 - **Camada contínua entre ambientes:** quando a parede segue de um ambiente para o outro e só uma linha de separação
   divide os dois, a camada (reboco com reboco, pintura com pintura) vira uma parede só, sem corte na linha. Ela fica com
   o tipo, a altura, o rodapé e os parâmetros do ambiente que tem a maior parte. Ao rodar de novo um desses ambientes, os
@@ -183,21 +268,31 @@ Cada ambiente é uma etapa: se um falhar, os outros seguem. Um Ctrl+Z desfaz tud
 
 ## Cota de Nível (Documentação)
 
-Numa planta de piso: clique no piso e depois onde vai o texto. O Bohrer procura, no ponto clicado, o revestimento e o
-contrapiso empilhados e coloca duas cotas de nível do Revit (com chamada), uma sobre a outra:
+Numa planta de piso, o botão abre a **cota de nível do próprio Revit**, com a prévia que segue o mouse: clique **no
+piso** (o ponto cotado), **no cotovelo** da chamada e **no fim do ombro**, quantas vezes quiser. Ao terminar (Esc, ou
+outra ferramenta), o Bohrer troca cada cota colocada por duas cotas de nível do Revit, uma sobre a outra, no mesmo
+lugar (piso, cotovelo, lado do ombro e tipo): procura no ponto o revestimento e o contrapiso empilhados.
+
+O Revit só deixa um add-in mexer no modelo fora das ferramentas, por isso a troca acontece ao terminar, não a cada
+clique. A cota nativa usada pelo usuário por conta própria (sem o botão do Bohrer) continua simples.
 
 - **NA** no topo do piso de cima (revestimento) e **NO** na base do piso de baixo (contrapiso). São cotas nativas: os
   valores se atualizam quando o modelo muda.
-- Os pisos são reconhecidos pelo nome do tipo: contrapiso tem "CONTRAPISO"; revestimento tem "REVESTIMENTO",
-  "ACABAMENTO" ou "PISO" (e não é contrapiso). Os dois precisam estar encostados (folga de até 5 cm); o piso do
-  pavimento de baixo não entra.
-- Onde há um piso só (ou falta o revestimento ou o contrapiso), avisa e não cria nada.
-- Usa o tipo de cota de nível padrão do modelo. Se o tipo não tiver indicador de topo e de base, o Bohrer escreve os
-  prefixos "NA " e "NO ". O texto do NO fica logo abaixo do ombro da chamada, e o ombro cresce até caber o texto
-  (medido na fonte do tipo), para a chamada não cortar as letras dos dois lados.
-- Continue clicando em outros pisos; Esc termina.
+- Os pisos são reconhecidos pelo nome do tipo, com as palavras de **Configurações › Cota de nível** (gravadas no
+  modelo): por padrão, contrapiso tem "CONTRAPISO"; revestimento tem "REVESTIMENTO", "ACABAMENTO" ou "PISO" (e não é
+  contrapiso). A aba lista os tipos de piso do modelo e mostra, enquanto se digita, como cada um é reconhecido. Os dois
+  pisos precisam estar encostados (folga de até 5 cm, ajustável na aba); o piso do pavimento de baixo não entra.
+- Cota num piso só (ou sem revestimento ou contrapiso), num elemento que não é piso (móvel, parede) ou num vínculo:
+  a cota é retirada e o Bohrer avisa, com o motivo de cada uma em Detalhes. Com móveis em cima do piso, passe o mouse
+  onde o Revit destaca o piso (a dica diz "Floors").
+- Usa o tipo escolhido na ferramenta nativa (Properties). Se o tipo não tiver indicador de topo e de base, o Bohrer
+  escreve os prefixos "NA " e "NO ". O texto do NO fica logo abaixo do ombro da chamada. O ombro vai até o terceiro
+  clique, mas nunca fica menor que o texto (medido na fonte do tipo), para a chamada não cortar as letras dos dois
+  lados.
 
-Palavras, folga e prefixos ficam em `SpotElevation` no `settings.json`. A regra do empilhamento fica em
+Palavras e folga ficam no modelo (Configurações › Cota de nível); sem elas, valem as de `SpotElevation` no
+`settings.json`, onde ficam também os prefixos. A troca da cota nativa fica em
+[`NativeSpotSession.cs`](src/Bohrer.Revit/Features/Documentation/SpotElevation/NativeSpotSession.cs). A regra do empilhamento fica em
 [`FloorStack.cs`](src/Bohrer.Core/Documentation/FloorStack.cs), com testes.
 
 ## Instalar e desinstalar
@@ -299,5 +394,6 @@ O botão aparece sozinho no painel ao abrir o Revit. Erros são gravados no log 
   piso, a folga e os prefixos da Cota de Nível).
 - Mensagens: janela própria do Bohrer (`Shared/UI/MessageWindow`), com título, uma ou duas linhas e **Detalhes**
   recolhidos. Use `Dialogs.Success/Info/Warning/Error`, `Dialogs.Summary` (listas com ✓/⚠/✗) e `Dialogs.Confirm`.
-- Configurações do modelo (matriz do Parâmetro): dentro do .rvt, num elemento de dados do Bohrer (Extensible Storage).
+- Configurações do modelo (matriz do Parâmetro, padrão de camadas, o que cada parede recebe, palavras da Cota de
+  Nível): dentro do .rvt, num elemento de dados do Bohrer (Extensible Storage).
 - Logs: `%AppData%\Bohrer\logs\bohrer-AAAA-MM-DD.log` (guardados por 30 dias).

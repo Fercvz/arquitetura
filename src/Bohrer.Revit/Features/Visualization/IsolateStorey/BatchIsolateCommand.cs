@@ -17,6 +17,7 @@ namespace Bohrer.Revit.Features.Visualization.IsolateStorey;
 [Transaction(TransactionMode.Manual)]
 [RibbonCommand(PanelIds.Visualization, "Isolar\nem Lote", IconKeys.IsolateBatch,
     Order = 20,
+    Group = ButtonGroupIds.Isolate,
     ToolTip = "Tabela com as vistas 3D e o pavimento de cada uma, para isolar ou restaurar várias vistas de uma vez.",
     Description = "Lista as vistas 3D do modelo com o pavimento isolado hoje em cada uma. " +
                   "Escolha o pavimento de cada vista (ou use Sugerir por nome), marque as vistas e clique em Isolar marcadas. " +
@@ -130,6 +131,8 @@ public sealed class BatchIsolateCommand : BohrerCommand
                 using var transaction = new Transaction(document, "Bohrer: Restaurar vista");
                 transaction.Start();
                 var restored = ViewStateStorage.RestoreHiddenElements(view, IsolateStoreyService.FeatureKey);
+                StoreyViewFilter.RemoveFromView(document, view);
+                StoreyViewFilter.DeleteUnused(document);
                 transaction.Commit();
                 lines.Add($"✓ {view.Name}: {restored.ToString("N0", PtBr)} elementos visíveis de novo");
             }

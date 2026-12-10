@@ -1,37 +1,74 @@
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
+using Bohrer.Core.Finishes;
 using Bohrer.Core.Storeys;
 using Bohrer.Revit.Infrastructure.Settings;
+using Bohrer.Revit.Infrastructure.Storage;
 
 namespace Bohrer.Revit.Features.Detailing.FinishLayers;
 
-/// <summary>Regras sobre paredes: o que é camada de acabamento, o que não recebe reboco.</summary>
+/// <summary>Regras sobre paredes: o que é camada de acabamento, o que cada parede base recebe.</summary>
 internal sealed class FinishRules
 {
     private readonly double _maxLayerThickness;
     private readonly IReadOnlyList<string> _noPlasterKeywords;
+    private readonly Dictionary<string, WallFinishRule> _wallRules = new(StringComparer.CurrentCultureIgnoreCase);
+    private readonly ISet<string> _thinBases;
 
-    public FinishRules(FinishLayerSettings settings)
+    /// <param name="wallRules">Aba Camadas das Configurações (gravada no modelo): o que cada tipo de parede base recebe.</param>
+    /// <param name="wallTypes">
+    /// Tipos de parede do modelo: um tipo fino cuja família tem um tipo grosso ("ENCHIMENTO - 2cm" ao lado de
+    /// "ENCHIMENTO - 20cm") é parede base, não camada de acabamento.
+    /// </param>
+    public FinishRules(
+        FinishLayerSettings settings, IReadOnlyDictionary<string, WallFinishRule>? wallRules = null, IEnumerable<WallType>? wallTypes = null)
     {
         _maxLayerThickness = LengthUnits.FromCentimeters(settings.MaxLayerThicknessCm);
         _noPlasterKeywords = settings.NoPlasterKeywords;
         CopyParameters = settings.CopyParameters;
+        foreach (var (name, rule) in wallRules ?? new Dictionary<string, WallFinishRule>())
+            _wallRules[name] = rule;
+        _thinBases = WallTypeFamily.ThinBases(
+            (wallTypes ?? Enumerable.Empty<WallType>()).Where(type => type.Kind == WallKind.Basic).Select(type => (type.Name, type.Width)),
+            _maxLayerThickness);
     }
 
     public IReadOnlyList<string> CopyParameters { get; }
 
+    /// <summary>Tipos finos tratados como parede base (há o mesmo tipo mais grosso no modelo).</summary>
+    public IEnumerable<string> ThinBases => _thinBases.OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase);
+
     public double MaxLayerThickness => _maxLayerThickness;
 
-    /// <summary>Drywall e afins: recebem só pintura.</summary>
-    public bool IsNoPlaster(Wall wall) =>
-        _noPlasterKeywords.Any(keyword => wall.WallType.Name.Contains(keyword, StringComparison.CurrentCultureIgnoreCase));
+    /// <summary>Drywall e afins, pelo nome do tipo (palavras das preferências).</summary>
+    public bool IsNoPlaster(Wall wall) => IsNoPlasterName(wall.WallType.Name);
 
-    /// <summary>Parede fina de acabamento (reboco, pintura, porcelanato...), que não é drywall.</summary>
+    public bool IsNoPlasterName(string typeName) =>
+        _noPlasterKeywords.Any(keyword => typeName.Contains(keyword, StringComparison.CurrentCultureIgnoreCase));
+
+    /// <summary>Regra de um tipo de parede que não foi configurado: tudo, menos reboco no drywall.</summary>
+    public WallFinishRule DefaultRule(string typeName) => new() { Plaster = !IsNoPlasterName(typeName) };
+
+    /// <summary>O que a face do elemento recebe: a regra do tipo de parede (aba Camadas) ou o padrão. Pilares: tudo.</summary>
+    public WallFinishRule RuleFor(Element? host) => host is Wall wall ? RuleFor(wall.WallType.Name) : WallFinishRule.All;
+
+    public WallFinishRule RuleFor(string typeName) =>
+        _wallRules.TryGetValue(typeName, out var rule) ? rule : DefaultRule(typeName);
+
+    /// <summary>
+    /// Parede fina de acabamento (reboco, pintura, porcelanato...), que não é drywall nem um tipo fino de parede base
+    /// (enchimento de 2 cm).
+    /// </summary>
     public bool IsFinishLayer(Wall wall) =>
-        wall.WallType.Kind == WallKind.Basic && wall.Width <= _maxLayerThickness + 1e-6 && !IsNoPlaster(wall);
+        wall.WallType.Kind == WallKind.Basic && wall.Width <= _maxLayerThickness + 1e-6 && !IsNoPlaster(wall) &&
+        !_thinBases.Contains(wall.WallType.Name);
 
-    /// <summary>Tipo de parede que pode ser camada (fino o bastante).</summary>
-    public bool IsLayerType(WallType type) => type.Kind == WallKind.Basic && type.Width <= _maxLayerThickness + 1e-6;
+    /// <summary>Tipo de parede que pode ser camada (fino o bastante e não é tipo fino de parede base).</summary>
+    public bool IsLayerType(WallType type) =>
+        type.Kind == WallKind.Basic && type.Width <= _maxLayerThickness + 1e-6 && !_thinBases.Contains(type.Name);
+
+    /// <summary>Tipo de parede que pode receber camadas (não é camada de acabamento nem cortina).</summary>
+    public bool IsBaseType(WallType type) => type.Kind != WallKind.Curtain && !(IsLayerType(type) && !IsNoPlasterName(type.Name));
 }
 
 /// <summary>Consultas de geometria sobre um ambiente: contorno, piso acabado, forro e acabamentos existentes.</summary>

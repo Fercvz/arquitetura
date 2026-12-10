@@ -4,6 +4,7 @@ using Autodesk.Revit.DB.ExtensibleStorage;
 using Bohrer.Core.Parameters;
 using Bohrer.Revit.Commands;
 using Bohrer.Revit.Infrastructure.Logging;
+using Bohrer.Revit.Infrastructure.Settings;
 
 namespace Bohrer.Revit.Infrastructure.Storage;
 
@@ -12,6 +13,40 @@ public sealed class ModelSettings
 {
     /// <summary>Categorias conferidas por parâmetro no botão Parâmetro.</summary>
     public CategorySelection ParameterCategories { get; set; } = new();
+
+    /// <summary>Camadas: o padrão que o botão "Aplicar padrão" copia para os ambientes marcados. Nulo: sem padrão.</summary>
+    public RoomFinishChoice? FinishDefault { get; set; }
+
+    /// <summary>
+    /// Camadas: o que cada tipo de parede base recebe, pelo nome do tipo. Só ficam gravados os tipos que fogem da
+    /// regra padrão (<see cref="WallFinishRule"/>).
+    /// </summary>
+    public Dictionary<string, WallFinishRule> WallFinishRules { get; set; } = new();
+
+    /// <summary>Cota de nível: as palavras que reconhecem o contrapiso e o revestimento. Nulo: as do usuário.</summary>
+    public SpotElevationSettings? SpotElevation { get; set; }
+}
+
+/// <summary>
+/// O que a face de uma parede base recebe. Padrão: tudo, menos reboco nos tipos de drywall (palavras das
+/// preferências, ex.: "DRYWALL"). Pilares recebem tudo.
+/// </summary>
+public sealed class WallFinishRule
+{
+    public static WallFinishRule All { get; } = new();
+
+    public bool Plaster { get; set; } = true;
+
+    public bool Paint { get; set; } = true;
+
+    public bool Baseboard { get; set; } = true;
+
+    public bool SameAs(WallFinishRule other) => Plaster == other.Plaster && Paint == other.Paint && Baseboard == other.Baseboard;
+
+    public override string ToString() =>
+        string.Join(", ", new[] { Plaster ? "reboco" : null, Paint ? "pintura" : null, Baseboard ? "rodapé" : null }.OfType<string>()) is { Length: > 0 } text
+            ? text
+            : "nada";
 }
 
 /// <summary>

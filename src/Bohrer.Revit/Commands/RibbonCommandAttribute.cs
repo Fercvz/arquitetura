@@ -40,4 +40,10 @@ public sealed class RibbonCommandAttribute : Attribute
 
     /// <summary>Classe <c>IExternalCommandAvailability</c> que decide quando o botão fica habilitado.</summary>
     public Type? Availability { get; set; }
+
+    /// <summary>
+    /// Botão com seta em que o comando entra, em vez de ter um botão próprio (ver <see cref="App.ButtonGroupIds"/>).
+    /// O botão do grupo fica na posição do comando de menor <see cref="Order"/>, que também é a ação do clique direto.
+    /// </summary>
+    public string? Group { get; set; }
 }

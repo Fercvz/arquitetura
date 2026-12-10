@@ -25,6 +25,38 @@ public class StoreyClassifierTests
         new(99, M(minMeters), M(maxMeters), level, associationOnly);
 
     [Fact]
+    public void Nivel_auxiliar_pertence_ao_pavimento_de_baixo()
+    {
+        var classifier = Classifier();
+
+        Assert.Equal(Terreo, classifier.StoreyOfLevel(ForroTerreo)?.Id);
+        Assert.Equal(Primeiro, classifier.StoreyOfLevel(Primeiro)?.Id);
+        Assert.Null(classifier.StoreyOfLevel(404));
+    }
+
+    [Fact]
+    public void Nivel_marcado_colado_no_pavimento_e_auxiliar_dele()
+    {
+        const long AuxEscada = 20;
+        var classifier = new StoreyClassifier(Levels().Append(new LevelInfo(AuxEscada, "AUX-ESCADA", M(3.085), true)));
+
+        Assert.DoesNotContain(classifier.Storeys, storey => storey.Id == AuxEscada);
+        Assert.Equal(Primeiro, classifier.StoreyOfLevel(AuxEscada)?.Id);
+        Assert.Equal(Primeiro, classifier.Classify(Element(3.085, 4.5, AuxEscada)).StoreyId);
+        var merged = Assert.Single(classifier.MergedLevels);
+        Assert.Equal((AuxEscada, Primeiro), (merged.Level.Id, merged.Storey.Id));
+    }
+
+    [Fact]
+    public void Forro_logo_abaixo_do_piso_de_cima_nao_junta_os_pavimentos()
+    {
+        var classifier = new StoreyClassifier(Levels(markStoreys: false));
+
+        Assert.Empty(classifier.MergedLevels);
+        Assert.Equal(4, classifier.Storeys.Count);
+    }
+
+    [Fact]
     public void Parede_do_terreo_fica_no_terreo_pelo_vinculo()
     {
         var result = Classifier().Classify(Element(0, 3.06, Terreo));

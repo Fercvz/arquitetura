@@ -60,11 +60,9 @@ internal partial class FinishLayersWindow : Window
 
     private void OnFilterClose(object sender, RoutedEventArgs e) => FilterPopup.IsOpen = false;
 
-    private void OnSelectAll(object sender, RoutedEventArgs e) => _viewModel.SelectAll(true);
-
-    private void OnSelectNone(object sender, RoutedEventArgs e) => _viewModel.SelectAll(false);
-
     private void OnCopy(object sender, RoutedEventArgs e) => _viewModel.CopyCurrentToSelected();
+
+    private void OnApplyDefault(object sender, RoutedEventArgs e) => _viewModel.ApplyDefaultToSelected();
 
     private void OnCreate(object sender, RoutedEventArgs e) => Finish(FinishAction.Create, _viewModel.CanCreate);
 

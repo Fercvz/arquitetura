@@ -43,6 +43,10 @@
       <!-- Cabeçalho com filtro: clicar no título ordena; clicar no funil abre a lista de valores. -->
       <DataTemplate DataType="{x:Type local:ColumnFilter}">
         <DockPanel LastChildFill="True">
+          <CheckBox DockPanel.Dock="Left" Margin="0,0,4,0" VerticalAlignment="Center" Focusable="False"
+                    IsChecked="{Binding Check.IsChecked, Mode=TwoWay}"
+                    Visibility="{Binding HasCheck, Converter={StaticResource Bohrer.BoolToVisibility}}"
+                    ToolTip="Marca ou desmarca a coluna nas linhas que aparecem na tabela." />
           <Button DockPanel.Dock="Right" Margin="4,0,0,0" Click="OnFilterClick" Cursor="Hand" Focusable="False"
                   ToolTip="Filtrar os valores da coluna">
             <Button.Template>
@@ -70,7 +74,8 @@
               </Path.Style>
             </Path>
           </Button>
-          <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="Clique para ordenar" />
+          <TextBlock Text="{Binding Title}" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center"
+                     TextTrimming="CharacterEllipsis" ToolTip="Clique para ordenar" />
         </DockPanel>
       </DataTemplate>
     </ResourceDictionary>
@@ -99,16 +104,23 @@
     </Border>
 
     <DockPanel Grid.Row="2" Margin="0,0,0,8">
-      <TextBlock DockPanel.Dock="Left" Text="Nível:" VerticalAlignment="Center" Margin="0,0,6,0" />
+      <TextBlock DockPanel.Dock="Left" Text="Pavimento:" VerticalAlignment="Center" Margin="0,0,6,0" />
       <ComboBox DockPanel.Dock="Left" Width="190" VerticalContentAlignment="Center"
-                ItemsSource="{Binding Levels}" SelectedItem="{Binding LevelFilter}" />
+                ItemsSource="{Binding Levels}" SelectedItem="{Binding LevelFilter}"
+                ToolTip="Os ambientes de um nível auxiliar (ex.: o da escada) entram no pavimento logo abaixo dele." />
 
-      <Button DockPanel.Dock="Right" Content="Desmarcar" Click="OnSelectNone" Style="{StaticResource Bohrer.Button}" MinWidth="0" />
-      <Button DockPanel.Dock="Right" Content="Marcar" Click="OnSelectAll" Style="{StaticResource Bohrer.Button}" MinWidth="0"
-              ToolTip="Marca os ambientes que aparecem na tabela (respeita o nível e a busca)." />
+      <TextBlock DockPanel.Dock="Left" Text="Opção:" VerticalAlignment="Center" Margin="14,0,6,0"
+                 Visibility="{Binding HasOptions, Converter={StaticResource Bohrer.BoolToVisibility}}" />
+      <ComboBox DockPanel.Dock="Left" Width="160" VerticalContentAlignment="Center"
+                ItemsSource="{Binding Options}" SelectedItem="{Binding OptionFilter}"
+                Visibility="{Binding HasOptions, Converter={StaticResource Bohrer.BoolToVisibility}}"
+                ToolTip="Mostra os ambientes de uma Design Option (com os do Main Model, que valem em todas). As camadas nascem na opção ativa no Revit: para criar em outra, troque a opção na barra de status e abra a janela de novo." />
       <Button DockPanel.Dock="Right" Content="Copiar para as marcadas" Click="OnCopy" Style="{StaticResource Bohrer.Button}"
               IsEnabled="{Binding CanCopy}"
               ToolTip="{Binding CopyHint}" ToolTipService.ShowOnDisabled="True" />
+      <Button DockPanel.Dock="Right" Content="Aplicar padrão" Click="OnApplyDefault" Style="{StaticResource Bohrer.Button}"
+              IsEnabled="{Binding CanApplyDefault}"
+              ToolTip="{Binding ApplyDefaultHint}" ToolTipService.ShowOnDisabled="True" />
 
       <Grid Margin="16,0,0,0" Width="260" HorizontalAlignment="Left">
         <TextBox x:Name="SearchBox" Padding="6,4" VerticalContentAlignment="Center"
@@ -154,7 +166,12 @@
         </Style>
       </DataGrid.ColumnHeaderStyle>
       <DataGrid.Columns>
-        <DataGridTemplateColumn Header="" Width="36" CanUserSort="False">
+        <DataGridTemplateColumn Width="36" CanUserSort="False">
+          <DataGridTemplateColumn.Header>
+            <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center" Focusable="False"
+                      IsChecked="{Binding DataContext.AllSelected, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=Window}}"
+                      ToolTip="Marca todos os ambientes que aparecem na tabela; se já estão todos marcados, desmarca." />
+          </DataGridTemplateColumn.Header>
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -165,10 +182,10 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
 
-        <DataGridTemplateColumn Header="Nível" Width="0.9*" SortMemberPath="LevelElevation">
+        <DataGridTemplateColumn Header="Pavimento" Width="0.9*" SortMemberPath="StoreyElevation">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <TextBlock Style="{StaticResource Cell.Text}" Text="{Binding LevelName}" ToolTip="{Binding LevelName}" />
+              <TextBlock Style="{StaticResource Cell.Text}" Text="{Binding StoreyText}" ToolTip="{Binding StoreyToolTip}" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
@@ -300,7 +317,11 @@
       </Border>
     </Popup>
 
-    <TextBlock Grid.Row="4" Margin="0,10,0,0" Style="{StaticResource Bohrer.Subtle}" TextWrapping="Wrap" Text="{Binding SelectionSummary}" />
+    <StackPanel Grid.Row="4" Margin="0,10,0,0">
+      <TextBlock Style="{StaticResource Bohrer.Subtle}" TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding ActiveOptionText}"
+                 Visibility="{Binding HasOptions, Converter={StaticResource Bohrer.BoolToVisibility}}" />
+      <TextBlock Style="{StaticResource Bohrer.Subtle}" TextWrapping="Wrap" Text="{Binding SelectionSummary}" />
+    </StackPanel>
 
     <DockPanel Grid.Row="5" Margin="0,16,0,0" LastChildFill="False">
       <Button DockPanel.Dock="Left" Margin="0" Content="Remover camadas" IsEnabled="{Binding CanRemove}" Click="OnRemove"

@@ -46,22 +46,47 @@ public static class LineCover
             var (s0, s1) = (cuts[k], cuts[k + 1]);
             var middle = (s0 + s1) / 2;
             var owner = covering.Where(span => span.Start <= middle && middle <= span.End).OrderBy(span => span.Rank).Select(span => span.Index).DefaultIfEmpty(-1).First();
-
-            if (pieces.Count == 0)
-                pieces.Add(new LinePiece(s0, s1, owner));
-            else if (pieces[^1].Span == owner || s1 - s0 <= sliver)
-                pieces[^1] = pieces[^1] with { End = s1 }; // mesmo dono, ou fresta: estende o anterior
-            else if (pieces[^1].Length <= sliver)
-                pieces[^1] = new LinePiece(pieces[^1].Start, s1, owner); // o anterior era uma fresta: este o absorve
+            if (pieces.Count > 0 && pieces[^1].Span == owner)
+                pieces[^1] = pieces[^1] with { End = s1 };
             else
                 pieces.Add(new LinePiece(s0, s1, owner));
         }
 
-        // Fresta no fim da linha: junta-se ao anterior.
-        if (pieces.Count > 1 && pieces[^1].Length <= sliver)
+        // Pedaços até sliver não ficam sozinhos, do menor para o maior: vão para o vizinho com parede (a fresta entre
+        // duas paredes não vira buraco; a ponta curta de uma parede junto de um vão fica com a parede do outro lado), e
+        // entre dois, para o maior. Sem vizinho com parede, a ponta de parede de milímetros vira vão. Encadear as
+        // frestas pela ordem da linha deixaria um fiapo sem parede no começo engolir a linha toda.
+        while (pieces.Count > 1)
         {
-            pieces[^2] = pieces[^2] with { End = pieces[^1].End };
-            pieces.RemoveAt(pieces.Count - 1);
+            var index = Enumerable.Range(0, pieces.Count)
+                .Where(i => pieces[i].Length <= sliver)
+                .OrderBy(i => pieces[i].Length)
+                .DefaultIfEmpty(-1)
+                .First();
+            if (index < 0)
+                break;
+
+            var piece = pieces[index];
+            var neighbors = new[] { index - 1, index + 1 }.Where(i => i >= 0 && i < pieces.Count).ToList();
+            var target = neighbors
+                .OrderByDescending(i => pieces[i].Span >= 0)
+                .ThenByDescending(i => pieces[i].Length)
+                .First();
+
+            var merged = new LinePiece(Math.Min(piece.Start, pieces[target].Start), Math.Max(piece.End, pieces[target].End), pieces[target].Span);
+            var first = Math.Min(index, target);
+            pieces.RemoveRange(first, 2);
+            pieces.Insert(first, merged);
+
+            // O vizinho do outro lado pode ter o mesmo dono: vira um pedaço só.
+            for (var i = Math.Max(first - 1, 0); i + 1 < pieces.Count && i <= first; i++)
+            {
+                if (pieces[i].Span != pieces[i + 1].Span)
+                    continue;
+                pieces[i] = pieces[i] with { End = pieces[i + 1].End };
+                pieces.RemoveAt(i + 1);
+                i--;
+            }
         }
 
         return pieces;
