@@ -1,7 +1,7 @@
 <Project>
   <!-- Configurações comuns a todos os projetos da solução. -->
   <PropertyGroup>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Company>Bohrer</Company>
     <Product>Bohrer</Product>
     <Copyright>© Bohrer</Copyright>

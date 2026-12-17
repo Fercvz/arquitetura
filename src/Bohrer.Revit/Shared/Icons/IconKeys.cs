@@ -18,12 +18,13 @@ public static class IconKeys
     public const string HideLinks = "hide-links";
     public const string ShowLinks = "show-links";
     public const string FinishLayers = "finish-layers";
+    public const string CeilingTrims = "ceiling-trims";
     public const string Settings = "settings";
     public const string SpotElevation = "spot-elevation";
     public const string Help = "help";
 
     public static IReadOnlyList<string> All { get; } = new[]
     {
-        Logo, LogoTile, CreateViews, IsolateStorey, IsolateBatch, RestoreView, Report, ParameterCheck, HideLinks, ShowLinks, FinishLayers, SpotElevation, Settings, Help,
+        Logo, LogoTile, CreateViews, IsolateStorey, IsolateBatch, RestoreView, Report, ParameterCheck, HideLinks, ShowLinks, FinishLayers, CeilingTrims, SpotElevation, Settings, Help,
     };
 }

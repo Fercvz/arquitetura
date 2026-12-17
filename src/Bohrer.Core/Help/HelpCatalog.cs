@@ -364,6 +364,67 @@ public static class HelpCatalog
 
         new HelpTopic
         {
+            Id = "tabicas",
+            Tab = "Tabicas e Cantoneiras",
+            Title = "Tabicas e Cantoneiras",
+            Icon = "ceiling-trims",
+            Panel = "Detalhamento",
+            Where = "qualquer vista do projeto",
+            Purpose = "Cria a tabica ou a cantoneira nas bordas dos forros, a partir de uma tabela de forros: em cada forro você "
+                + "escolhe tabica, cantoneira ou nada.",
+            Before = new[]
+            {
+                "Forros (*Ceilings*) modelados, com a face de cima plana.",
+                "As famílias de perfil (*Profile*) da tabica e da cantoneira carregadas no modelo.",
+                "Em **Configurações › Tabicas e Cantoneiras**: nome, perfil, subperfil, material e deslocamentos de cada peça.",
+                "Desníveis com sanca: a sanca como Modelo Genérico com \"SANCA\" no nome (ou a palavra das Configurações).",
+                "Com *Design Options*: ative no Revit a opção em que as peças devem nascer.",
+                "Apague as tabicas e cantoneiras feitas à mão dos forros que o Bohrer vai fazer (a coluna **Situação** mostra quais têm).",
+            },
+            Steps = new[]
+            {
+                "Clique em **Tabicas e Cantoneiras**.",
+                "Filtre por **Pavimento** e **Opção** (com *Design Options*) ou busque o ambiente.",
+                "Em cada forro, escolha **Tabica**, **Cantoneira** ou **Nenhum** na coluna Acabamento; escolher já marca a linha. "
+                    + "Para vários de uma vez, marque-os e use os botões **Tabica**, **Cantoneira** ou **Nenhum**.",
+                "Clique em **Criar peças** e leia o resumo.",
+            },
+            RuleGroups = new[]
+            {
+                new HelpGroup("Onde as peças nascem", new[]
+                {
+                    "Na aresta de cima do forro, com o perfil posicionado como no Sweep feito à mão (deslocamentos das Configurações).",
+                    "Nos trechos da borda encostados em parede, pilar ou sanca (até 3 cm de folga). Pilar modelado como parede também vale.",
+                    "Borda sem nada encostado (desnível sem a sanca no modelo): também recebe peça, a não ser que essa opção esteja "
+                        + "desligada nas Configurações.",
+                    "Onde o forro encosta em outro forro na mesma altura, não há peça.",
+                    "Nos desníveis, o forro de baixo e o de cima recebem peça, cada um na sua aresta.",
+                    "Uma peça por trecho reto, de canto a canto. Nos cantos as duas peças se encontram em meia-esquadria (45° num "
+                        + "canto reto, a bissetriz nos outros), tanto no canto do forro quanto na quina de parede ou pilar.",
+                }),
+                new HelpGroup("As peças", new[]
+                {
+                    "Cada peça é um Modelo Genérico baseado em linha (família que o Bohrer monta com o perfil) e exporta como "
+                        + "IfcCovering (MOLDING). O tipo leva o nome do subperfil e o material das Configurações.",
+                    "As peças ficam soltas, fora dos grupos, e recebem PL-SETOR, PL-APARTAMENTO e PL-AMBIENTE do forro "
+                        + "(ou do ambiente embaixo dele).",
+                    "Rodar de novo substitui só as peças do Bohrer do forro. **Nenhum** apaga as peças do Bohrer do forro.",
+                    "A coluna **Situação** avisa quando o forro mudou depois das peças: marque-o e crie de novo.",
+                    "O acabamento escolhido fica lembrado pelo tipo de forro, para os forros que ainda não têm peça.",
+                }),
+            },
+            Warnings = new[]
+            {
+                "O Bohrer não apaga tabicas e cantoneiras feitas à mão: se o forro tiver uma, ficam as duas.",
+                "Forro de outra Design Option fica só para consulta: ative a opção na barra de status e abra a janela de novo. "
+                    + "O filtro **Opção** mostra os forros de uma opção (com os do Main Model).",
+                "Forro inclinado (sem face de cima plana) fica de fora.",
+                "Peças de grupos repetidos: cada cópia do grupo tem o seu forro, e cada forro recebe as suas peças.",
+            },
+        },
+
+        new HelpTopic
+        {
             Id = "cota",
             Tab = "Cota de Nível",
             Title = "Cota de Nível",
@@ -430,6 +491,8 @@ public static class HelpCatalog
                     + "**Até o forro**) e o que cada tipo de parede recebe. Por padrão vem tudo marcado, menos o reboco nos drywalls.",
                 "**Aba Cota de nível:** as palavras que reconhecem o contrapiso e o revestimento e a folga entre eles. A lista mostra, "
                     + "enquanto você digita, como cada tipo é reconhecido.",
+                "**Aba Tabicas e Cantoneiras:** nome, perfil, subperfil, material, subcategoria e deslocamentos da tabica e da cantoneira; as "
+                    + "palavras que reconhecem as sancas, se a borda sem parede recebe peça e os parâmetros copiados para as peças.",
                 "Fica gravado dentro do .rvt. Salvar é uma operação: um Ctrl+Z desfaz.",
             },
         },

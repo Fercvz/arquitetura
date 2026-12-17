@@ -65,6 +65,64 @@
                      TextTrimming="CharacterEllipsis" ToolTip="Clique para ordenar" />
         </DockPanel>
       </DataTemplate>
+
+      <!-- Aba Tabicas e Cantoneiras: um cartão por peça. -->
+      <DataTemplate x:Key="Trim.Style">
+        <Border BorderBrush="{StaticResource Bohrer.BorderBrush}" BorderThickness="1" CornerRadius="3" Padding="12,10" Margin="0,0,12,0">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6" />
+            <TextBlock Grid.Row="1" Text="Nome:" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Padding="6,4" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="Nome da família criada no modelo (Modelo Genérico baseado em linha). Mudar o nome cria outra família." />
+            <TextBlock Grid.Row="2" Text="Perfil:" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <ComboBox Grid.Row="2" Grid.Column="1" Margin="0,3" VerticalContentAlignment="Center"
+                      ItemsSource="{Binding ProfileFamilies}" SelectedItem="{Binding ProfileFamily}"
+                      ToolTip="Família de perfil (Profile) carregada no modelo: é a seção da peça." />
+            <TextBlock Grid.Row="3" Text="Subperfil:" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <ComboBox Grid.Row="3" Grid.Column="1" Margin="0,3" VerticalContentAlignment="Center"
+                      ItemsSource="{Binding ProfileTypes}" SelectedItem="{Binding ProfileType}"
+                      ToolTip="Tipo da família de perfil. Também é o nome do tipo da peça." />
+            <TextBlock Grid.Row="4" Text="Material:" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <ComboBox Grid.Row="4" Grid.Column="1" Margin="0,3" VerticalContentAlignment="Center" IsTextSearchEnabled="True"
+                      ItemsSource="{Binding Materials}"
+                      SelectedItem="{Binding Material}"
+                      ToolTip="Material da peça (parâmetro de tipo &quot;Material da peça&quot;). Vazio: o da categoria." />
+            <TextBlock Grid.Row="5" Text="Subcategoria:" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <ComboBox Grid.Row="5" Grid.Column="1" Margin="0,3" VerticalContentAlignment="Center" IsEditable="True"
+                      ItemsSource="{Binding Subcategories}"
+                      Text="{Binding Subcategory, UpdateSourceTrigger=PropertyChanged}"
+                      ToolTip="Subcategoria de Modelo Genérico da peça, para controlar a visibilidade. Se não existir, é criada." />
+            <TextBlock Grid.Row="6" Text="Deslocamento horizontal (cm):" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBox Grid.Row="6" Grid.Column="1" Width="80" HorizontalAlignment="Left" Margin="0,3" Padding="6,4" HorizontalContentAlignment="Right"
+                     Text="{Binding HorizontalText, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="Como no Sweep: positivo empurra o perfil para dentro do forro." />
+            <TextBlock Grid.Row="7" Text="Deslocamento vertical (cm):" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBox Grid.Row="7" Grid.Column="1" Width="80" HorizontalAlignment="Left" Margin="0,3" Padding="6,4" HorizontalContentAlignment="Right"
+                     Text="{Binding VerticalText, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="Como no Sweep: a partir da aresta de cima do forro; negativo desce." />
+            <TextBlock Grid.Row="8" Text="Ângulo (°):" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBox Grid.Row="8" Grid.Column="1" Width="80" HorizontalAlignment="Left" Margin="0,3" Padding="6,4" HorizontalContentAlignment="Right"
+                     Text="{Binding AngleText, UpdateSourceTrigger=PropertyChanged}" />
+            <CheckBox Grid.Row="9" Grid.Column="1" Margin="0,6,0,0" Content="Perfil invertido (espelhado)" IsChecked="{Binding Flipped}" />
+          </Grid>
+        </Border>
+      </DataTemplate>
     </ResourceDictionary>
   </Window.Resources>
 
@@ -535,6 +593,50 @@
 
           <TextBlock Grid.Row="5" Margin="0,10,0,0" Style="{StaticResource Bohrer.Subtle}" Text="{Binding Summary}" />
         </Grid>
+      </TabItem>
+      <TabItem Header="Tabicas e Cantoneiras" DataContext="{Binding Trims}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <TextBlock Text="Peças do botão Tabicas e Cantoneiras" FontWeight="SemiBold" FontSize="13.5" />
+            <TextBlock Margin="0,2,0,10" Style="{StaticResource Bohrer.Subtle}" TextWrapping="Wrap"
+                       Text="Cada peça é uma família de Modelo Genérico baseada em linha que o Bohrer monta com o perfil escolhido, colocada na aresta de cima do forro. Os deslocamentos e o ângulo valem como no Sweep feito à mão. Mudar o perfil ou os deslocamentos refaz a família e todas as peças dela." />
+            <Border Style="{StaticResource Bohrer.WarningBox}" Margin="0,0,0,10" Padding="8,4"
+                    Visibility="{Binding NoProfiles, Converter={StaticResource Bohrer.BoolToVisibility}}">
+              <TextBlock TextWrapping="Wrap" Text="O modelo não tem famílias de perfil (Profile). Carregue os perfis da tabica e da cantoneira para escolher aqui." />
+            </Border>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <ContentControl Grid.Column="0" Content="{Binding Tabica}" ContentTemplate="{StaticResource Trim.Style}" />
+              <ContentControl Grid.Column="1" Content="{Binding Cantoneira}" ContentTemplate="{StaticResource Trim.Style}" />
+            </Grid>
+
+            <TextBlock Margin="0,16,0,0" Text="Onde as peças vão" FontWeight="SemiBold" FontSize="13.5" />
+            <Grid Margin="0,6,0,0" HorizontalAlignment="Left">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="460" />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <TextBlock Grid.Row="0" Text="Sancas (Modelo Genérico):" VerticalAlignment="Center" Margin="0,0,10,0" />
+              <TextBox Grid.Row="0" Grid.Column="1" Margin="0,3" Padding="6,4" Text="{Binding SancaText, UpdateSourceTrigger=PropertyChanged}"
+                       ToolTip="Palavras do nome da família ou do tipo, separadas por vírgula. A borda do forro encostada nessas famílias recebe peça, como numa parede." />
+              <TextBlock Grid.Row="1" Text="Copiar para as peças:" VerticalAlignment="Center" Margin="0,0,10,0" />
+              <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Padding="6,4" Text="{Binding ParametersText, UpdateSourceTrigger=PropertyChanged}"
+                       ToolTip="Parâmetros copiados do forro (ou, se vazio no forro, do ambiente embaixo dele). Precisam estar ligados à categoria Modelo Genérico." />
+              <CheckBox Grid.Row="2" Grid.Column="1" Margin="0,6,0,0" IsChecked="{Binding FreeEdges}"
+                        Content="Borda sem parede (desnível sem sanca no modelo) também recebe peça"
+                        ToolTip="Desmarcado: só os trechos encostados em parede, pilar ou sanca. Onde o forro encosta em outro forro na mesma altura nunca há peça." />
+            </Grid>
+            <TextBlock Margin="0,10,0,0" Text="{Binding Error}" Foreground="{StaticResource Bohrer.ErrorBrush}" />
+          </StackPanel>
+        </ScrollViewer>
       </TabItem>
     </TabControl>
 

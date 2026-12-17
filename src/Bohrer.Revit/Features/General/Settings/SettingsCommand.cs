@@ -7,6 +7,7 @@ using System.Text.Json;
 using Bohrer.Core.Storeys;
 using Bohrer.Revit.App;
 using Bohrer.Revit.Commands;
+using Bohrer.Revit.Features.Detailing.CeilingTrims;
 using Bohrer.Revit.Features.Detailing.FinishLayers;
 using Bohrer.Revit.Features.Verification.ParameterCheck;
 using Bohrer.Revit.Infrastructure.Logging;
@@ -26,6 +27,7 @@ namespace Bohrer.Revit.Features.General.Settings;
                   "Aba Camadas: o padrão de reboco, pintura e rodapé do botão Aplicar padrão e o que cada tipo de " +
                   "parede base recebe (ex.: alvenaria só reboco, drywall sem reboco).\n\n" +
                   "Aba Cota de nível: as palavras do nome do tipo de piso que reconhecem o contrapiso e o revestimento.\n\n" +
+                  "Aba Tabicas e Cantoneiras: nome, perfil, subperfil, material e deslocamentos da tabica e da cantoneira, as sancas e os parâmetros copiados.\n\n" +
                   "Fica gravado no modelo e vale para todos que abrirem o arquivo.",
     Availability = typeof(ProjectDocumentAvailability))]
 public sealed class SettingsCommand : BohrerCommand
@@ -40,8 +42,10 @@ public sealed class SettingsCommand : BohrerCommand
         var finishBefore = FinishJson(modelSettings.FinishDefault, modelSettings.WallFinishRules);
         var spotBasis = modelSettings.SpotElevation ?? SettingsStore.Load().SpotElevation;
         var spot = CreateSpotSettings(document, spotBasis);
+        var trimBasis = modelSettings.CeilingTrims ?? new CeilingTrimSettings();
+        var trims = CreateTrimSettings(document, trimBasis);
 
-        var viewModel = new SettingsViewModel(matrix, finish, spot, document.IsReadOnly);
+        var viewModel = new SettingsViewModel(matrix, finish, spot, trims, document.IsReadOnly);
         var window = new SettingsWindow(viewModel);
         WindowOwner.Attach(window, context.MainWindowHandle);
         if (window.ShowDialog() != true)
@@ -52,7 +56,9 @@ public sealed class SettingsCommand : BohrerCommand
         var finishDirty = FinishJson(finishDefault, wallRules) != finishBefore;
         var spotSettings = spot.ToSettings(spotBasis);
         var spotDirty = JsonSerializer.Serialize(spotSettings) != JsonSerializer.Serialize(spotBasis);
-        if (!matrix.IsDirty && !finishDirty && !spotDirty)
+        var trimSettings = trims.ToSettings();
+        var trimDirty = JsonSerializer.Serialize(trimSettings) != JsonSerializer.Serialize(trimBasis);
+        if (!matrix.IsDirty && !finishDirty && !spotDirty && !trimDirty)
             return Result.Succeeded;
 
         matrix.ApplyTo(modelSettings.ParameterCategories);
@@ -60,6 +66,8 @@ public sealed class SettingsCommand : BohrerCommand
         modelSettings.WallFinishRules = wallRules;
         if (spotDirty)
             modelSettings.SpotElevation = spotSettings;
+        if (trimDirty)
+            modelSettings.CeilingTrims = trimSettings;
         using (var transaction = new Transaction(document, "Bohrer: Configurações"))
         {
             transaction.Start();
@@ -87,7 +95,40 @@ public sealed class SettingsCommand : BohrerCommand
                      $"revestimento {string.Join(", ", spotSettings.FinishKeywords)}; folga {spotSettings.MaxGapCm:0.##} cm.");
         }
 
+        if (trimDirty)
+        {
+            Log.Info($"Configurações das Tabicas e Cantoneiras gravadas no modelo: tabica {JsonSerializer.Serialize(trimSettings.Tabica)}; " +
+                     $"cantoneira {JsonSerializer.Serialize(trimSettings.Cantoneira)}; sancas {string.Join(", ", trimSettings.SancaKeywords)}; " +
+                     $"bordas livres {(trimSettings.FreeEdges ? "sim" : "não")}; parâmetros {string.Join(", ", trimSettings.CopyParameters)}.");
+        }
+
         return Result.Succeeded;
+    }
+
+    /// <summary>Aba Tabicas e Cantoneiras: famílias de perfil (com os tipos), materiais e subcategorias de Modelo Genérico do modelo.</summary>
+    private static TrimSettingsViewModel CreateTrimSettings(Document document, CeilingTrimSettings settings)
+    {
+        var profiles = new FilteredElementCollector(document)
+            .OfCategory(BuiltInCategory.OST_ProfileFamilies)
+            .WhereElementIsElementType()
+            .OfType<FamilySymbol>()
+            .GroupBy(symbol => symbol.Family.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(group => new ProfileOption(group.Key, group.Select(symbol => symbol.Name).OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).ToList()))
+            .OrderBy(profile => profile.Family, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        var materials = new FilteredElementCollector(document)
+            .OfClass(typeof(Material))
+            .Select(material => material.Name)
+            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        var genericModel = Category.GetCategory(document, BuiltInCategory.OST_GenericModel);
+        var subcategories = genericModel?.SubCategories.Cast<Category>().Select(category => category.Name)
+            .Append(settings.Tabica.Subcategory).Append(settings.Cantoneira.Subcategory)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList() ?? new List<string>();
+        return new TrimSettingsViewModel(settings, profiles, materials, subcategories);
     }
 
     /// <summary>Aba Cota de nível: as palavras em uso e os tipos de piso do modelo (espessura e quantos pisos).</summary>

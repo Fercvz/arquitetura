@@ -25,6 +25,9 @@ public sealed class ModelSettings
 
     /// <summary>Cota de nível: as palavras que reconhecem o contrapiso e o revestimento. Nulo: as do usuário.</summary>
     public SpotElevationSettings? SpotElevation { get; set; }
+
+    /// <summary>Tabicas e cantoneiras: as peças, as sancas e os parâmetros copiados. Nulo: os valores padrão.</summary>
+    public Features.Detailing.CeilingTrims.CeilingTrimSettings? CeilingTrims { get; set; }
 }
 
 /// <summary>

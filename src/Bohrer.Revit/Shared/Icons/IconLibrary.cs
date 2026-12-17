@@ -54,6 +54,9 @@ public static class IconLibrary
             case IconKeys.FinishLayers:
                 DrawFinishLayers(canvas);
                 break;
+            case IconKeys.CeilingTrims:
+                DrawCeilingTrims(canvas);
+                break;
             case IconKeys.SpotElevation:
                 DrawSpotElevation(canvas);
                 break;
@@ -189,6 +192,19 @@ public static class IconLibrary
         c.Polygon(c.Palette.AccentFill, c.Palette.Accent, c.P(17.5, 2.5), c.P(20.5, 2.5), c.P(20.5, 28.5), c.P(17.5, 28.5));
         c.Polygon(c.Palette.Stroke, c.Palette.Stroke, c.P(20.5, 22.5), c.P(25.5, 22.5), c.P(25.5, 28.5), c.P(20.5, 28.5));
         c.Polyline(c.Palette.Stroke, false, c.P(1.5, 28.5), c.P(30.5, 28.5));
+    }
+
+    /// <summary>Corte do encontro do forro com a parede, com a cantoneira (destacada) no canto.</summary>
+    private static void DrawCeilingTrims(IconCanvas c)
+    {
+        var muted = c.Palette.Muted;
+        var wallFill = Color.FromArgb(0x50, muted.R, muted.G, muted.B);
+
+        c.Polygon(wallFill, muted, c.P(2.5, 2.5), c.P(9.5, 2.5), c.P(9.5, 29.5), c.P(2.5, 29.5));
+        // Forro apoiado na perna de baixo da peça em L; a perna de pé encosta na parede e sobe além do forro.
+        c.Polygon(null, c.Palette.Stroke, c.P(12.5, 9.5), c.P(29.5, 9.5), c.P(29.5, 15.5), c.P(12.5, 15.5));
+        c.Polygon(c.Palette.AccentFill, c.Palette.Accent,
+            c.P(9.5, 5.5), c.P(12.5, 5.5), c.P(12.5, 15.5), c.P(21.5, 15.5), c.P(21.5, 18.5), c.P(9.5, 18.5));
     }
 
     /// <summary>
