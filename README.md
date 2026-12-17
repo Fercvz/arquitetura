@@ -13,6 +13,7 @@ Plugin com a aba **Bohrer** na faixa de opções do Revit.
 | Visualização | **Vínculos › Mostrar Vínculos** | Mostra na vista ativa todos os vínculos Revit e IFC ocultos. |
 | Verificação | **Parâmetro** | Para cada parâmetro escolhido (padrão: PL-MATERIAL, PL-MATERIAL_02, PL-SETOR, PL-APARTAMENTO), cria a vista "3D-IFC-SEM &lt;parâmetro&gt;" só com os elementos em que ele está vazio, nas categorias marcadas em Configurações. |
 | Detalhamento | **Camadas de Acabamento** | Tabela de ambientes: escolha os tipos de reboco, pintura e rodapé de cada um, e o Bohrer cria as camadas coladas nas paredes e pilares. |
+| Detalhamento | **Tabicas e Cantoneiras** | Tabela de forros: escolha tabica, cantoneira ou nada em cada um, e o Bohrer cria as peças nas bordas encostadas em parede, pilar ou sanca, com os cantos em meia-esquadria. |
 | Documentação | **Cota de Nível** | Em planta, onde o revestimento está sobre o contrapiso: abre a cota de nível do próprio Revit (com a prévia de sempre) e troca cada cota colocada por duas, uma sobre a outra, com NA (topo do revestimento) e NO (base do contrapiso). Os valores se atualizam com o modelo. |
 | Bohrer | **Configurações** | Ajustes dos botões, gravados no modelo. Aba Parâmetro: matriz parâmetro × categoria com as categorias conferidas de cada parâmetro. Aba Camadas: o acabamento padrão e o que cada tipo de parede recebe. Aba Cota de nível: as palavras que reconhecem o contrapiso e o revestimento. |
 | Bohrer | **Ajuda** | Janela com uma aba por botão, escrita para quem não conhece o plugin: para que serve, o que conferir antes de usar, o passo a passo e as regras que ele segue. A aba Início mostra o que o modelo precisa ter e em que vista cada botão funciona. Fica aberta enquanto se trabalha no Revit. |
@@ -267,6 +268,47 @@ Como as camadas são criadas:
 Cada ambiente é uma etapa: se um falhar, os outros seguem. Um Ctrl+Z desfaz tudo de uma vez. O log
 (`%APPDATA%\Bohrer\logs`) diz, por ambiente, quantos trechos do contorno receberam camada e por que os outros não.
 
+## Tabicas e Cantoneiras (Detalhamento)
+
+Tabela com os forros do modelo (pavimento, ambiente embaixo, tipo, altura e situação). Em cada forro escolhe-se
+**Tabica**, **Cantoneira** ou **Nenhum**; escolher já marca a linha, e os botões do alto aplicam a escolha a todos os
+marcados. **Criar peças** faz os forros marcados (Nenhum só apaga as peças do Bohrer do forro). Filtros: **Pavimento**,
+**Opção** (com Design Options: os forros da opção escolhida e os do Main Model, como no botão Camadas), a busca e o
+funil de cada coluna.
+
+- A peça vai na **aresta de cima do forro**, com o perfil posicionado como no Sweep feito à mão (deslocamento
+  horizontal, vertical, ângulo e espelhar, das Configurações). Uma peça por trecho reto, de canto a canto; nos cantos as
+  duas peças se encontram em **meia-esquadria** (45° num canto reto, a bissetriz nos outros, até 60° de corte), tanto no
+  canto do forro quanto na quina de parede ou pilar. Ponta sem peça do outro lado fica reta.
+- Recebem peça os trechos da borda encostados (até 3 cm) em **parede** (pilar modelado como parede vale), **pilar** ou
+  **sanca** (Modelo Genérico com a palavra das Configurações no nome, padrão "SANCA"). A borda sem nada encostado
+  (desnível sem a sanca no modelo) também recebe, a não ser que a opção esteja desligada. Onde o forro encosta em outro
+  forro na mesma altura, não. Nos desníveis, o forro de baixo e o de cima recebem peça.
+- Cada peça é um **Modelo Genérico baseado em linha**: o Bohrer monta a família a partir do modelo "Generic Model line
+  based", extrudando o perfil escolhido, com o parâmetro de tipo "Material da peça", a subcategoria e IfcCovering /
+  MOLDING. O tipo tem o nome do subperfil. Mudar perfil, subperfil, deslocamentos ou subcategoria refaz a família e todas
+  as peças dela acompanham. Sem DirectShape. Os cortes das pontas são os parâmetros de instância **Ângulo início** e
+  **Ângulo fim** (0 = ponta reta): o sólido passa um pouco das pontas e um vazio em cada ponta (mescla entre dois
+  retângulos presos a planos que andam com o ângulo) corta o que fica além do plano do corte.
+- As peças ficam **soltas, fora dos grupos**, na mesma Design Option do forro (só os forros da opção ativa podem ser
+  feitos; os outros aparecem para consulta). Recebem PL-SETOR, PL-APARTAMENTO e PL-AMBIENTE do forro ou, se vazios
+  nele, do ambiente embaixo dele.
+- As peças são marcadas no .rvt com o forro de origem e uma marca da forma do forro: a coluna **Situação** avisa quando o
+  forro mudou depois das peças e quando o forro tem tabica ou cantoneira feita à mão (o Bohrer não apaga essas).
+- O acabamento escolhido fica lembrado por tipo de forro e é a sugestão para os forros ainda sem peça.
+
+### Configurações › Tabicas e Cantoneiras
+
+Para a tabica e para a cantoneira: **nome** da família, **perfil** (família de perfil do modelo), **subperfil** (tipo
+do perfil), **material**, **subcategoria** e os deslocamentos e ângulo. Também as palavras das **sancas**, se a borda
+sem parede recebe peça e os **parâmetros** copiados. Padrões: tabica PL-TABICA FORRO DE GESSO (H 2,2 cm, V −5 cm) e
+cantoneira PL-CANTONEIRA FORRO DE GESSO (H 0, V −5 cm), material CHAPA DE AÇO GALVANIZADO COM PINTURA BRANCA,
+subcategoria "CANTONEIRA/ TABICA". Fica gravado no modelo.
+
+O cálculo dos trechos (contato com o fechamento, frestas, ângulo dos cortes nos cantos) fica em
+[`TrimLayout.cs`](src/Bohrer.Core/CeilingTrims/TrimLayout.cs), com testes; a família, em
+[`TrimFamilyBuilder.cs`](src/Bohrer.Revit/Features/Detailing/CeilingTrims/TrimFamilyBuilder.cs).
+
 ## Cota de Nível (Documentação)
 
 Numa planta de piso, o botão abre a **cota de nível do próprio Revit**, com a prévia que segue o mouse: clique **no
@@ -364,10 +406,12 @@ src/
       Visualization/Links/           Ocultar e Mostrar Vínculos
       Verification/ParameterCheck/   Parâmetro
       Detailing/FinishLayers/        Camadas de Acabamento
+      Detailing/CeilingTrims/        Tabicas e Cantoneiras
       Documentation/SpotElevation/   Cota de Nível
       General/                       Sobre, Configurações e Ajuda
 tests/Bohrer.Core.Tests/       Testes da regra de pavimentos, dos nomes de vista, do recorte das camadas, da divisão das linhas
-                               de separação, da matriz de categorias, do empilhamento de pisos da cota e dos textos da Ajuda
+                               de separação, da matriz de categorias, do empilhamento de pisos da cota, dos trechos das tabicas
+                               e dos textos da Ajuda
 tools/Bohrer.IconExport/       Gera assets/bohrer.ico e as prévias dos ícones
 installer/                     Scripts do Inno Setup (instalador e desinstalador)
 ```

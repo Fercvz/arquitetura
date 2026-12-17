@@ -9,7 +9,7 @@ public class HelpCatalogTests
     private static readonly HashSet<string> IconKeys = new()
     {
         "logo", "logo-tile", "create-views", "isolate-storey", "isolate-batch", "restore-view", "report", "parameter-check",
-        "hide-links", "show-links", "finish-layers", "spot-elevation", "settings", "help",
+        "hide-links", "show-links", "finish-layers", "ceiling-trims", "spot-elevation", "settings", "help",
     };
 
     [Fact]

@@ -8,11 +8,18 @@ namespace Bohrer.Revit.Features.General.Settings;
 /// <summary>Janela Configurações: uma propriedade por aba.</summary>
 internal sealed class SettingsViewModel : ViewModelBase
 {
-    public SettingsViewModel(ParameterMatrixViewModel parameterMatrix, FinishSettingsViewModel finish, SpotSettingsViewModel spot, bool isReadOnly)
+    public SettingsViewModel(
+        ParameterMatrixViewModel parameterMatrix, FinishSettingsViewModel finish, SpotSettingsViewModel spot, TrimSettingsViewModel trims, bool isReadOnly)
     {
         ParameterMatrix = parameterMatrix;
         Finish = finish;
         Spot = spot;
+        Trims = trims;
+        trims.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(TrimSettingsViewModel.Error))
+                OnPropertyChanged(nameof(CanSave));
+        };
         IsReadOnly = isReadOnly;
         finish.PropertyChanged += (_, args) =>
         {
@@ -34,9 +41,12 @@ internal sealed class SettingsViewModel : ViewModelBase
     /// <summary>Aba Cota de nível.</summary>
     public SpotSettingsViewModel Spot { get; }
 
+    /// <summary>Aba Tabicas e Cantoneiras.</summary>
+    public TrimSettingsViewModel Trims { get; }
+
     public bool IsReadOnly { get; }
 
-    public bool CanSave => !IsReadOnly && Finish.HeightError is null && Spot.Error is null;
+    public bool CanSave => !IsReadOnly && Finish.HeightError is null && Spot.Error is null && Trims.Error is null;
 }
 
 /// <summary>Coluna da matriz: uma categoria (ou um grupo de categorias).</summary>
